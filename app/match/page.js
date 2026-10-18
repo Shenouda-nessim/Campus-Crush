@@ -76,12 +76,7 @@ function Chat({ person, msgs, setMsgs }) {
   );
 }
 
-// Shared "vibe score": how often you and your match answered the same.
-function useScore() {
-  return useStored("lumatch_score", { agree: 0, total: 0 });
-}
-
-function Quiz({ person, title, items, prefix, onBack, setScore }) {
+function Quiz({ person, title, items, prefix, onBack }) {
   const [i, setI] = useState(0);
   const [choice, setChoice] = useState(null);
   const first = person.name.split(" ")[0];
@@ -91,10 +86,7 @@ function Quiz({ person, title, items, prefix, onBack, setScore }) {
   const agrees = (i * 7 + person.id.charCodeAt(0)) % 5 < 3;
   const theirs = choice === null ? null : agrees ? choice : 1 - choice;
 
-  const pick = (c) => {
-    setChoice(c);
-    setScore((s) => ({ agree: s.agree + ((i * 7 + person.id.charCodeAt(0)) % 5 < 3 ? 1 : 0), total: s.total + 1 }));
-  };
+  const pick = (c) => setChoice(c);
   const next = () => { setChoice(null); setI((n) => n + 1); };
   const label = (c) => (c === 0 ? item.a : item.b);
 
@@ -138,7 +130,7 @@ function Quiz({ person, title, items, prefix, onBack, setScore }) {
   );
 }
 
-function TwoTruths({ person, onBack, setScore }) {
+function TwoTruths({ person, onBack }) {
   const rounds = TWO_TRUTHS[person.id] || TWO_TRUTHS.emma;
   const [i, setI] = useState(0);
   const [guess, setGuess] = useState(null);
@@ -240,33 +232,23 @@ function TwentyQuestions({ person, onBack }) {
 
 function Games({ person }) {
   const [game, setGame] = useState(null);
-  const [score, setScore] = useScore();
   const back = () => setGame(null);
   const first = person.name.split(" ")[0];
-  const pct = score.total ? Math.round((score.agree / score.total) * 100) : null;
 
   if (game === "q20") return <TwentyQuestions person={person} onBack={back} />;
-  if (game === "truths") return <TwoTruths person={person} onBack={back} setScore={setScore} />;
-  if (game === "wyr") return <Quiz person={person} title="Would You Rather" items={WOULD_YOU_RATHER} prefix="Would you rather…" onBack={back} setScore={setScore} />;
-  if (game === "tot") return <Quiz person={person} title="This or That" items={THIS_OR_THAT} prefix="Quick, pick one!" onBack={back} setScore={setScore} />;
+  if (game === "truths") return <TwoTruths person={person} onBack={back} />;
+  if (game === "wyr") return <Quiz person={person} title="Would You Rather" items={WOULD_YOU_RATHER} prefix="Would you rather…" onBack={back} />;
+  if (game === "tot") return <Quiz person={person} title="This or That" items={THIS_OR_THAT} prefix="Quick, pick one!" onBack={back} />;
 
   const cards = [
     ["wyr", "Would You Rather", "10 tough choices. See where you and " + first + " agree.", "Quick"],
-    ["tot", "This or That", "Rapid-fire picks. Build your vibe score.", "Quick"],
+    ["tot", "This or That", "Rapid-fire picks. See what you have in common.", "Quick"],
     ["truths", "Two Truths and a Lie", "Can you spot " + first + "'s lie?", "Guess"],
     ["q20", "20 Questions", "Deeper get-to-know-you questions, one at a time.", "Deep"],
   ];
 
   return (
     <div className="space-y-3">
-      <section className={`${card} text-center`}>
-        <div className="text-xs uppercase tracking-widest text-stone-500">Vibe score with {first}</div>
-        <div className="mt-1 text-4xl font-bold tabular-nums text-rose-600">{pct === null ? "--" : `${pct}%`}</div>
-        <div className="mx-auto mt-2 h-1.5 w-40 overflow-hidden rounded-full bg-rose-100">
-          <div className="h-full bg-pink-500 transition-all duration-500" style={{ width: `${pct ?? 0}%` }} />
-        </div>
-        <p className="mt-2 text-xs text-stone-500">{pct === null ? "Play a game to find out how well you match." : `Based on ${score.total} answers you shared.`}</p>
-      </section>
       {cards.map(([key, name, desc, tag]) => (
         <button key={key} onClick={() => setGame(key)} className={`${card} flex w-full items-center gap-3 text-left transition hover:border-rose-400`}>
           <div className="flex-1">
