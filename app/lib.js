@@ -86,6 +86,40 @@ const ANSWERS = {
 };
 export const answerFor = (id, i) => (ANSWERS[id] || ANSWERS.emma)[i];
 
+export const WOULD_YOU_RATHER = [
+  { a: "Travel the world for a year", b: "Own your dream home" },
+  { a: "Never use social media again", b: "Never watch another movie" },
+  { a: "Be able to fly", b: "Be able to read minds" },
+  { a: "Live in the mountains", b: "Live by the beach" },
+  { a: "Always be 10 minutes early", b: "Always be 20 minutes late" },
+  { a: "Have an unlimited food budget", b: "Have an unlimited travel budget" },
+  { a: "Go to a huge concert", b: "Have a quiet night in" },
+  { a: "Relive your best day", b: "See your future" },
+  { a: "Only eat sweet food forever", b: "Only eat salty food forever" },
+  { a: "Be famous", b: "Be a genius nobody knows" },
+];
+
+export const THIS_OR_THAT = [
+  { a: "Coffee", b: "Tea" }, { a: "Cats", b: "Dogs" }, { a: "Early bird", b: "Night owl" },
+  { a: "Sweet", b: "Salty" }, { a: "Beach", b: "Mountains" }, { a: "Texting", b: "Calling" },
+  { a: "Pizza", b: "Tacos" }, { a: "Summer", b: "Winter" }, { a: "Movies", b: "Live music" },
+  { a: "Plan everything", b: "Go with the flow" }, { a: "Library", b: "Coffee shop" }, { a: "Sunrise", b: "Sunset" },
+];
+
+// Each round: three statements and the index of the lie.
+export const TWO_TRUTHS = {
+  emma: [
+    { s: ["I've been to 12 different countries.", "I once met a celebrity at a coffee shop.", "I can juggle three tennis balls."], lie: 0 },
+    { s: ["I've never broken a bone.", "I've seen the same movie 15 times.", "I was a lifeguard for two summers."], lie: 2 },
+    { s: ["I can speak three languages.", "I've run a 10K.", "I make a mean pancake stack."], lie: 0 },
+  ],
+  noah: [
+    { s: ["I built my first website at age 11.", "I've never been on a plane.", "I can solve a Rubik's cube."], lie: 1 },
+    { s: ["I once won a pie-eating contest.", "I play three instruments.", "I've met my favorite band."], lie: 2 },
+    { s: ["I've camped in the snow.", "I'm afraid of butterflies.", "I stayed up 36 hours for a hackathon."], lie: 1 },
+  ],
+};
+
 export const REPLIES = [
   "Hey!! I'm so happy we matched 😊",
   "Haha, that made me smile 💕",
