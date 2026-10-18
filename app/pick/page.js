@@ -3,12 +3,36 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, useStored, STUDENTS, PICKED_YOU, card, btn } from "../lib";
 
+function LiveCount() {
+  const [n, setN] = useState(412);
+  useEffect(() => {
+    let t;
+    const tick = () => {
+      setN((v) => v + 1 + Math.floor(Math.random() * 2));
+      t = setTimeout(tick, 1500 + Math.random() * 2500);
+    };
+    t = setTimeout(tick, 2000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm">
+      <span className="relative flex h-2.5 w-2.5">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+      </span>
+      <span><b className="tabular-nums">{n}</b> students have locked in a pick this week</span>
+    </div>
+  );
+}
+
 export default function Pick() {
   const router = useRouter();
   const [user, , userReady] = useStored("lumatch_user", null);
   const [pick, setPick] = useStored("lumatch_pick", null);
   const [result, setResult] = useStored("lumatch_result", null);
   const [, setMatchedAt] = useStored("lumatch_matched_at", null);
+  const [pickedAt, setPickedAt] = useStored("lumatch_picked_at", null);
+  const [confirming, setConfirming] = useState(null);
   const [q, setQ] = useState("");
   const [revealing, setRevealing] = useState(false);
 
@@ -18,6 +42,10 @@ export default function Pick() {
     `${s.name} ${s.year}`.toLowerCase().includes(q.toLowerCase())
   );
   const picked = STUDENTS.find((s) => s.id === pick);
+  const toConfirm = STUDENTS.find((s) => s.id === confirming);
+  const lock = () => { setPick(confirming); setPickedAt(Date.now()); setConfirming(null); };
+  const msLeft = pickedAt ? Math.max(0, pickedAt + 7 * 864e5 - Date.now()) : 7 * 864e5;
+  const days = Math.floor(msLeft / 864e5), hrs = Math.floor((msLeft % 864e5) / 36e5);
 
   const reveal = () => {
     setRevealing(true);
@@ -42,6 +70,7 @@ export default function Pick() {
 
       {result ? (
         <div className={`${card} pop-in text-center`}>
+          <p className="mb-2 text-xs text-stone-500">37 mutual matches across campus this week</p>
           {result.matched ? (
             <>
               <h2 className="mt-2 text-2xl font-extrabold text-rose-600">It&apos;s a match!</h2>
@@ -56,18 +85,39 @@ export default function Pick() {
           )}
         </div>
       ) : picked ? (
+        <>
+        <LiveCount />
         <div className={`${card} pop-in text-center`}>
-          <h2 className="mt-2 text-xl font-bold">{picked.name}</h2>
+          <div className="text-xs uppercase tracking-widest text-stone-500">You picked</div>
+          <h2 className="mt-1 text-xl font-bold">{picked.name}</h2>
           <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">
             Your pick is locked in. They&apos;ll only know if they picked you too.
+          </p>
+          <p className="mt-3 text-sm text-rose-800">
+            Results in <b>{days}d {hrs}h</b>. You&apos;ll find out then if it&apos;s a match.
           </p>
           <button onClick={reveal} disabled={revealing} className={`${btn} mt-4`}>
             {revealing ? "Revealing…" : "Run Friday Reveal"}
           </button>
-          <p className="mt-2 text-xs text-stone-500">Demo shortcut: skips ahead to Friday.</p>
+          <p className="mt-2 text-xs text-stone-500">Demo shortcut: skips ahead a week.</p>
+        </div>
+        </>
+      ) : toConfirm ? (
+        <div className={`${card} pop-in text-center`}>
+          <div className="text-xs uppercase tracking-widest text-stone-500">Confirm your pick</div>
+          <h2 className="mt-1 text-2xl font-bold">{toConfirm.name}</h2>
+          <p className="mt-1 text-sm text-rose-700">{toConfirm.year}</p>
+          <p className="mt-3 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">
+            You only get one pick a week, and you can&apos;t change it once it&apos;s locked in. Results come in a week.
+          </p>
+          <button onClick={lock} className={`${btn} mt-4 w-full`}>Lock in my pick</button>
+          <button onClick={() => setConfirming(null)} className="mt-2 w-full rounded-xl border border-rose-300 bg-white py-2.5 text-sm font-semibold text-rose-800 hover:bg-pink-50">
+            Go back
+          </button>
         </div>
       ) : (
         <>
+          <LiveCount />
           <input
             value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…"
             className="mb-4 w-full rounded-xl border border-rose-200 bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-pink-400"
@@ -79,7 +129,7 @@ export default function Pick() {
                   <div className="text-lg font-semibold">{s.name}</div>
                   <div className="text-sm text-rose-700">{s.year}</div>
                 </div>
-                <button onClick={() => setPick(s.id)} className={`${btn} !px-4 !py-2 text-sm`}>Pick</button>
+                <button onClick={() => setConfirming(s.id)} className={`${btn} !px-4 !py-2 text-sm`}>Pick</button>
               </li>
             ))}
             {list.length === 0 && <li className="text-center text-rose-600">No students found.</li>}
