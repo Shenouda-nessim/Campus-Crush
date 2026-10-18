@@ -1,24 +1,46 @@
 @import "tailwindcss";
 
+/* Refined neutral palette with a single deep-wine accent. Overrides the pink/rose/fuchsia scales. */
+@theme {
+  --color-pink-50: #faf8f7;
+  --color-pink-100: #f5f1ef;
+  --color-pink-200: #e9e2df;
+  --color-pink-300: #d6ccc8;
+  --color-pink-400: #be123c;
+  --color-pink-500: #be123c;
+  --color-pink-600: #9f1239;
+  --color-rose-50: #faf8f7;
+  --color-rose-100: #f3efed;
+  --color-rose-200: #e7e0dd;
+  --color-rose-300: #d4cac6;
+  --color-rose-400: #a8a29e;
+  --color-rose-500: #9f1239;
+  --color-rose-600: #9f1239;
+  --color-rose-700: #57534e;
+  --color-rose-800: #44403c;
+  --color-rose-900: #292524;
+  --color-rose-950: #1c1917;
+  --color-fuchsia-100: #f5f1ef;
+  --color-fuchsia-500: #881337;
+}
+
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #ffe4ec;
+  background: #f5f1ef;
 }
+
+/* Hide the scrollbar inside the phone frame */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
-  100% { box-shadow: 0 0 0 22px rgba(255, 255, 255, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45); }
+  100% { box-shadow: 0 0 0 18px rgba(255, 255, 255, 0); }
 }
-.pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+.pulse-ring { animation: pulse-ring 1.8s ease-out infinite; }
 
 @keyframes pop-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 .pop-in { animation: pop-in 0.3s ease-out both; }
-
-@keyframes heartbeat {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.18); }
-}
-.heartbeat { animation: heartbeat 1.1s ease-in-out infinite; display: inline-block; }

@@ -120,7 +120,7 @@ export function useStored(key, initial) {
 
 export function Shell({ children, wide }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-100 via-rose-100 to-fuchsia-100 text-rose-950 md:min-h-full">
+    <div className="min-h-screen bg-rose-100 text-rose-950 md:min-h-full">
       <div className="mx-auto w-full max-w-md px-4 py-6">{children}</div>
     </div>
   );
@@ -128,8 +128,11 @@ export function Shell({ children, wide }) {
 
 export function Logo({ className = "" }) {
   return (
-    <span className={`font-extrabold tracking-widest bg-gradient-to-r from-pink-500 to-rose-600 bg-clip-text text-transparent ${className}`}>
-      💘 LUMATCH
+    <span className={`inline-flex items-center gap-2 font-bold tracking-[0.25em] text-rose-950 ${className}`}>
+      <svg viewBox="0 0 24 24" className="h-[0.9em] w-[0.9em] text-pink-500" fill="currentColor" aria-hidden="true">
+        <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" />
+      </svg>
+      LUMATCH
     </span>
   );
 }
@@ -157,6 +160,6 @@ export function ResetButton() {
   );
 }
 
-export const card = "rounded-3xl bg-white/80 p-5 shadow-lg shadow-rose-200/60 backdrop-blur";
+export const card = "rounded-2xl bg-white p-5 border border-rose-200 shadow-sm";
 export const btn =
-  "rounded-full bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-2.5 font-semibold text-white shadow-md transition hover:scale-[1.03] hover:shadow-lg active:scale-95 disabled:opacity-50 disabled:hover:scale-100";
+  "rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-2.5 font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:hover:scale-100";

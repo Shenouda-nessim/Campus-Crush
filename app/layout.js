@@ -10,7 +10,7 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body className="min-h-screen antialiased md:flex md:items-center md:justify-center md:bg-neutral-900">
         {/* On desktop, show the app inside a phone-sized frame */}
-        <div className="relative md:h-[min(844px,96vh)] md:w-[390px] md:overflow-y-auto md:rounded-[2.5rem] md:border-[10px] md:border-black md:shadow-2xl md:shadow-pink-500/30">
+        <div className="relative md:h-[min(844px,96vh)] md:w-[390px] md:overflow-y-auto no-scrollbar md:rounded-[2.5rem] md:border-[10px] md:border-black md:shadow-2xl md:shadow-black">
           {children}
         </div>
       </body>

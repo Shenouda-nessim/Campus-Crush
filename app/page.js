@@ -26,7 +26,6 @@ export default function Login() {
     <Shell>
       <div className="flex min-h-[85vh] flex-col md:min-h-[680px] justify-center">
         <div className="mb-8 text-center">
-          <div className="heartbeat text-6xl">💘</div>
           <h1 className="mt-2 text-4xl"><Logo /></h1>
           <p className="mt-3 text-rose-800">Pick one person each week.<br />They only know if they picked you too.</p>
         </div>
@@ -44,7 +43,7 @@ export default function Login() {
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button className={`${btn} w-full`}>Log in</button>
-          <p className="text-center text-xs text-rose-500">Demo only. All data is fake and stays in your browser.</p>
+          <p className="text-center text-xs text-stone-500">Demo only. All data is fake and stays in your browser.</p>
         </form>
       </div>
     </Shell>

@@ -37,21 +37,19 @@ export default function Pick() {
   return (
     <Shell>
       <Header user={user} />
-      <h1 className="text-2xl font-bold">This week&apos;s pick 💗</h1>
+      <h1 className="text-2xl font-bold">This week&apos;s pick</h1>
       <p className="mb-4 text-sm text-rose-700">No photos. No profiles. Just a name, so you have to actually know them. One pick per week.</p>
 
       {result ? (
         <div className={`${card} pop-in text-center`}>
           {result.matched ? (
             <>
-              <div className="heartbeat text-6xl">💘</div>
               <h2 className="mt-2 text-2xl font-extrabold text-rose-600">It&apos;s a match!</h2>
               <p className="mt-1">You and {STUDENTS.find((s) => s.id === result.id).name} picked each other.</p>
               <button onClick={() => router.push("/match")} className={`${btn} mt-4`}>Go to your match →</button>
             </>
           ) : (
             <>
-              <div className="text-5xl">🌙</div>
               <h2 className="mt-2 text-xl font-bold">No match this week.</h2>
               <p className="mt-1 text-rose-800">Nobody ever knows you picked them.</p>
             </>
@@ -59,21 +57,20 @@ export default function Pick() {
         </div>
       ) : picked ? (
         <div className={`${card} pop-in text-center`}>
-          <div className="text-5xl">🔒</div>
           <h2 className="mt-2 text-xl font-bold">{picked.name}</h2>
           <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">
-            🔒 Your pick is locked in. They&apos;ll only know if they picked you too.
+            Your pick is locked in. They&apos;ll only know if they picked you too.
           </p>
           <button onClick={reveal} disabled={revealing} className={`${btn} mt-4`}>
-            {revealing ? "Revealing… 💓" : "Run Friday Reveal"}
+            {revealing ? "Revealing…" : "Run Friday Reveal"}
           </button>
-          <p className="mt-2 text-xs text-rose-500">Demo shortcut: skips ahead to Friday.</p>
+          <p className="mt-2 text-xs text-stone-500">Demo shortcut: skips ahead to Friday.</p>
         </div>
       ) : (
         <>
           <input
             value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…"
-            className="mb-4 w-full rounded-full border border-rose-200 bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-pink-400"
+            className="mb-4 w-full rounded-xl border border-rose-200 bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-pink-400"
           />
           <ul className="space-y-3">
             {list.map((s) => (
