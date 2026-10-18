@@ -43,83 +43,12 @@ export const DATE_PLANS = {
 // These two fake users already picked the logged-in user.
 export const PICKED_YOU = ["emma", "noah"];
 
-export const QUESTIONS = [
-  "What's your go-to karaoke song?",
-  "What's the best meal you've ever had?",
-  "If you could teleport anywhere right now, where would you go?",
-  "What's a small thing that instantly makes your day better?",
-  "Which spot on campus is your favorite?",
-  "What's your most irrational fear?",
-  "What was your first concert?",
-  "Coffee, tea, or something else entirely?",
-  "What's a hobby you'd love to pick up?",
-  "What's the last thing that made you laugh out loud?",
-  "Early bird or night owl?",
-  "What's your guilty-pleasure show?",
-  "What superpower would you choose?",
-  "What's the best advice you've ever received?",
-  "Mountains or beach?",
-  "What's your dream job (no limits)?",
-  "What's one thing on your bucket list?",
-  "What's your favorite way to spend a rainy day?",
-  "What's a song you never skip?",
-  "What would your perfect first hangout look like?",
-];
-
-const ANSWERS = {
-  emma: [
-    "'Dancing Queen', no contest 💃", "Fresh pasta in a tiny restaurant in Philly 🍝", "Santorini! Sunsets and cats.",
-    "A perfectly timed iced latte ☕", "The Zoellner Arts Center lawn", "Moths. Absolutely terrifying.", "Taylor Swift, 8th grade 💖",
-    "Matcha latte, always", "Pottery! I keep saying I'll sign up.", "My roommate's impression of our professor 😂", "Night owl, 100%",
-    "Love Is Blind. Don't judge me.", "Teleportation, obviously", "\"Done is better than perfect.\"", "Beach, bare feet required 🌊",
-    "Running a little bookstore-café", "See the northern lights", "Blanket fort, tea, and a good movie", "'Electric Feel' by MGMT",
-    "Coffee, a walk through town, and then wherever the conversation goes ✨",
-  ],
-  noah: [
-    "'Mr. Brightside' (loudly, off-key) 🎤", "My grandma's dumplings, no question 🥟", "Tokyo. Arcades and ramen.",
-    "Finding a bug fix at 2am 😅", "The top of the Rathbone steps at sunset", "Deep water. Nope.", "Vampire Weekend, junior year of high school",
-    "Cold brew, black", "Learning to surf 🏄", "A meme my friend sent me during lecture", "Night owl, my best code happens at midnight",
-    "The Great British Bake Off 🍰", "Flying, so I can skip airports", "\"Ask the question, even if it feels dumb.\"", "Mountains. Hiking > sunbathing.",
-    "Building a game studio with my friends", "Hike the Appalachian Trail", "Cooking something new and playing guitar 🎸", "'Space Song' by Beach House",
-    "Grab tacos and go explore somewhere neither of us has been 🌮",
-  ],
-};
-export const answerFor = (id, i) => (ANSWERS[id] || ANSWERS.emma)[i];
-
-export const WOULD_YOU_RATHER = [
-  { a: "Travel the world for a year", b: "Own your dream home" },
-  { a: "Never use social media again", b: "Never watch another movie" },
-  { a: "Be able to fly", b: "Be able to read minds" },
-  { a: "Live in the mountains", b: "Live by the beach" },
-  { a: "Always be 10 minutes early", b: "Always be 20 minutes late" },
-  { a: "Have an unlimited food budget", b: "Have an unlimited travel budget" },
-  { a: "Go to a huge concert", b: "Have a quiet night in" },
-  { a: "Relive your best day", b: "See your future" },
-  { a: "Only eat sweet food forever", b: "Only eat salty food forever" },
-  { a: "Be famous", b: "Be a genius nobody knows" },
-];
-
 export const THIS_OR_THAT = [
   { a: "Coffee", b: "Tea" }, { a: "Cats", b: "Dogs" }, { a: "Early bird", b: "Night owl" },
   { a: "Sweet", b: "Salty" }, { a: "Beach", b: "Mountains" }, { a: "Texting", b: "Calling" },
   { a: "Pizza", b: "Tacos" }, { a: "Summer", b: "Winter" }, { a: "Movies", b: "Live music" },
   { a: "Plan everything", b: "Go with the flow" }, { a: "Library", b: "Coffee shop" }, { a: "Sunrise", b: "Sunset" },
 ];
-
-// Each round: three statements and the index of the lie.
-export const TWO_TRUTHS = {
-  emma: [
-    { s: ["I've been to 12 different countries.", "I once met a celebrity at a coffee shop.", "I can juggle three tennis balls."], lie: 0 },
-    { s: ["I've never broken a bone.", "I've seen the same movie 15 times.", "I was a lifeguard for two summers."], lie: 2 },
-    { s: ["I can speak three languages.", "I've run a 10K.", "I make a mean pancake stack."], lie: 0 },
-  ],
-  noah: [
-    { s: ["I built my first website at age 11.", "I've never been on a plane.", "I can solve a Rubik's cube."], lie: 1 },
-    { s: ["I once won a pie-eating contest.", "I play three instruments.", "I've met my favorite band."], lie: 2 },
-    { s: ["I've camped in the snow.", "I'm afraid of butterflies.", "I stayed up 36 hours for a hackathon."], lie: 1 },
-  ],
-};
-
 export const REPLIES = [
   "Hey!! I'm so happy we matched 😊",
   "Haha, that made me smile 💕",

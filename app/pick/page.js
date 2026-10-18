@@ -54,10 +54,10 @@ export default function Pick() {
       setResult({ matched, id: pick });
       if (matched) {
         setMatchedAt(Date.now());
-        setTimeout(() => router.push("/match"), 1800);
+        setTimeout(() => router.push("/match"), 2500);
       }
       setRevealing(false);
-    }, 1500);
+    }, 2800);
   };
 
   if (!userReady || !user) return null;
@@ -73,7 +73,7 @@ export default function Pick() {
           <p className="mb-2 text-xs text-stone-500">37 mutual matches across campus this week</p>
           {result.matched ? (
             <>
-              <h2 className="mt-2 text-2xl font-extrabold text-rose-600">It&apos;s a match!</h2>
+              <h2 className="mt-2 text-3xl font-extrabold text-rose-600">It&apos;s a match!</h2>
               <p className="mt-1">You and {STUDENTS.find((s) => s.id === result.id).name} picked each other.</p>
               <button onClick={() => router.push("/match")} className={`${btn} mt-4`}>Go to your match →</button>
             </>
@@ -83,6 +83,15 @@ export default function Pick() {
               <p className="mt-1 text-rose-800">Nobody ever knows you picked them.</p>
             </>
           )}
+        </div>
+      ) : revealing ? (
+        <div className={`${card} pop-in py-10 text-center`}>
+          <div className="text-xs uppercase tracking-widest text-stone-500">Friday Reveal</div>
+          <h2 className="mt-2 animate-pulse text-2xl font-bold">Checking picks…</h2>
+          <p className="mt-1 text-sm text-stone-500">Did {picked?.name.split(" ")[0]} pick you too?</p>
+          <div className="mx-auto mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-rose-100">
+            <div className="fill-bar h-full bg-pink-500" />
+          </div>
         </div>
       ) : picked ? (
         <>
