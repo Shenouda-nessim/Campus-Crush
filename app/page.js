@@ -24,7 +24,7 @@ export default function Login() {
 
   return (
     <Shell>
-      <div className="flex min-h-[85vh] flex-col justify-center">
+      <div className="flex min-h-[85vh] flex-col md:min-h-[680px] justify-center">
         <div className="mb-8 text-center">
           <div className="heartbeat text-6xl">💘</div>
           <h1 className="mt-2 text-4xl"><Logo /></h1>

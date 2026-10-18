@@ -120,8 +120,8 @@ export function useStored(key, initial) {
 
 export function Shell({ children, wide }) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-100 via-rose-100 to-fuchsia-100 text-rose-950">
-      <div className={`mx-auto w-full px-4 py-6 ${wide ? "max-w-2xl" : "max-w-md"}`}>{children}</div>
+    <div className="min-h-screen bg-gradient-to-br from-pink-100 via-rose-100 to-fuchsia-100 text-rose-950 md:min-h-full">
+      <div className="mx-auto w-full max-w-md px-4 py-6">{children}</div>
     </div>
   );
 }
