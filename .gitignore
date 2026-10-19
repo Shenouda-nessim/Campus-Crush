@@ -42,3 +42,6 @@ next-env.d.ts
 
 # emulator logs
 *-debug.log
+
+.vercel
+.env*
