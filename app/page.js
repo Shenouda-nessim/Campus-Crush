@@ -49,8 +49,13 @@ export default function SignUp() {
       <div className="flex min-h-[85vh] flex-col justify-center lg:grid lg:min-h-[80vh] lg:grid-cols-2 lg:items-center lg:gap-16">
        <div>
         <div className="mb-8 text-center lg:text-left">
-          <h1 className="mt-2 text-5xl lg:text-6xl"><Logo /></h1>
-          <p className="mt-3 text-rose-800 lg:mt-5 lg:text-xl">Pick one person each week.<br />They only know if they picked you too.</p>
+          <div className="text-2xl lg:text-3xl"><Logo /></div>
+          <h1 className="mt-6 text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">
+            Like someone on campus but scared to say it?
+          </h1>
+          <p className="mt-4 text-lg text-rose-800 lg:text-xl">
+            Pick them in secret. If they picked you too, it&apos;s a match. If not, they&apos;ll never know.
+          </p>
         </div>
         <p className="mb-5 flex items-center justify-center gap-2 text-sm text-stone-600 lg:justify-start">
           <span className="relative flex h-2 w-2">
@@ -63,9 +68,9 @@ export default function SignUp() {
         </p>
         <ul className="mt-8 hidden space-y-4 text-stone-600 lg:block">
           {[
-            ["No photos, no profiles", "Just a name. You have to actually know the person."],
-            ["One pick a week", "Choose one Lehigh student. That's it."],
-            ["Private until mutual", "They only find out if they picked you too."],
+            ["Maybe they like you too", "You'll never know unless someone says something. Now neither of you has to."],
+            ["You only match if you both pick each other", "It takes two. Nothing happens unless it's mutual."],
+            ["No risk, no awkward", "If they didn't pick you, they never find out you picked them."],
           ].map(([t, d]) => (
             <li key={t} className="flex gap-3">
               <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-pink-500" />

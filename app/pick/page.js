@@ -73,8 +73,8 @@ function HowItWorks() {
   return (
     <div className={`${card} mt-4 space-y-2 text-sm text-stone-600 md:mt-0`}>
       <div className="font-bold text-rose-950">How it works</div>
-      <p><b>1.</b> Each week, pick one person. No photos, no profiles, just a name.</p>
-      <p><b>2.</b> Your pick is private. They only find out if they picked you too.</p>
+      <p><b>1.</b> Pick the person you like. You get one pick a week, no photos, just a name.</p>
+      <p><b>2.</b> Your pick is a secret. They only find out if they picked you too.</p>
       <p><b>3.</b> If it&apos;s mutual, you both get a match and 48 hours to connect.</p>
     </div>
   );
