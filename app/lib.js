@@ -43,23 +43,6 @@ export const DATE_PLANS = {
 // These two fake users already picked the logged-in user.
 export const PICKED_YOU = ["emma", "noah"];
 
-export const THIS_OR_THAT = [
-  { a: "Coffee", b: "Tea" }, { a: "Cats", b: "Dogs" }, { a: "Early bird", b: "Night owl" },
-  { a: "Sweet", b: "Salty" }, { a: "Beach", b: "Mountains" }, { a: "Texting", b: "Calling" },
-  { a: "Pizza", b: "Tacos" }, { a: "Summer", b: "Winter" }, { a: "Movies", b: "Live music" },
-  { a: "Plan everything", b: "Go with the flow" }, { a: "Library", b: "Coffee shop" }, { a: "Sunrise", b: "Sunset" },
-];
-export const REPLIES = [
-  "Hey!! I'm so happy we matched 😊",
-  "Haha, that made me smile 💕",
-  "Okay I love that. Tell me more!",
-  "Wait, same! We have to talk about this in person.",
-  "You seem really fun, not gonna lie ✨",
-  "Ha, honestly I was nervous to message first. Glad you did!",
-  "Ooh good one. Have you tried the 20 Questions game below?",
-  "That's so sweet. Coffee sometime this week? ☕",
-];
-
 // Tiny localStorage-backed state hook. `ready` is false until the client has read storage.
 export function useStored(key, initial) {
   const [value, setValue] = useState(initial);
@@ -95,7 +78,7 @@ export function Logo({ className = "" }) {
       <svg viewBox="0 0 24 24" className="h-[0.9em] w-[0.9em] text-pink-500" fill="currentColor" aria-hidden="true">
         <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" />
       </svg>
-      LUMATCH
+      LUM
     </span>
   );
 }
