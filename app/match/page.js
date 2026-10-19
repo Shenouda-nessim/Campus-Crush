@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, useStored, STUDENTS, DATE_PLANS, card, btn } from "../lib";
+import { useAuth } from "../firebase";
 
 const TWO_DAYS = 48 * 60 * 60 * 1000;
 const pad = (n) => String(n).padStart(2, "0");
@@ -94,7 +95,7 @@ function DateIdea({ first }) {
 
 export default function Match() {
   const router = useRouter();
-  const [user, , userReady] = useStored("lumatch_user", null);
+  const { user, ready: userReady } = useAuth();
   const [result, , resultReady] = useStored("lumatch_result", null);
   const [matchedAt, setMatchedAt, atReady] = useStored("lumatch_matched_at", null);
 
@@ -112,7 +113,7 @@ export default function Match() {
 
   return (
     <Shell>
-      <Header user={user} />
+      <Header demo />
       <div className="space-y-4">
         <div className={card}>
           <div className="flex items-center gap-3">

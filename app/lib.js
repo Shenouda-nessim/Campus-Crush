@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { logOut } from "./firebase";
 
 export const STUDENTS = [
   { id: "emma", name: "Emma Carter", year: "Junior", major: "Psychology", emoji: "🦋", phone: "(610) 555-0142" },
@@ -83,26 +85,23 @@ export function Logo({ className = "" }) {
   );
 }
 
-export function Header({ user }) {
+const pill = "rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white";
+
+export function Header({ demo }) {
+  const router = useRouter();
+  const reset = () => {
+    Object.keys(localStorage).filter((k) => k.startsWith("lumatch_")).forEach((k) => localStorage.removeItem(k));
+    window.location.href = "/pick";
+  };
+  const out = async () => { await logOut(); router.replace("/"); };
   return (
     <header className="mb-5 flex items-center justify-between">
       <Logo className="text-2xl" />
       <div className="flex items-center gap-2">
-        {user && <span className="hidden text-xs text-rose-700 sm:inline">{user.email}</span>}
-        <ResetButton />
+        {demo && <button onClick={reset} className={pill}>Reset demo</button>}
+        <button onClick={out} className={pill}>Sign out</button>
       </div>
     </header>
-  );
-}
-
-export function ResetButton() {
-  return (
-    <button
-      onClick={() => { localStorage.clear(); window.location.href = "/"; }}
-      className="rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white"
-    >
-      Reset demo
-    </button>
   );
 }
 

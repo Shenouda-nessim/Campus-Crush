@@ -2,6 +2,62 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, useStored, STUDENTS, PICKED_YOU, card, btn } from "../lib";
+import { LAUNCH, useAuth, useSignupCount } from "../firebase";
+
+const pad = (n) => String(n).padStart(2, "0");
+
+function Waitlist({ user }) {
+  const count = useSignupCount();
+  const [now, setNow] = useState(Date.now());
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, LAUNCH.getTime() - now);
+  const parts = [
+    ["days", Math.floor(left / 864e5)],
+    ["hours", Math.floor((left % 864e5) / 36e5)],
+    ["min", Math.floor((left % 36e5) / 6e4)],
+    ["sec", Math.floor((left % 6e4) / 1e3)],
+  ];
+  const share = async () => {
+    const data = { title: "LUM", text: "Join LUM: pick one Lehigh student a week. They only know if they picked you too.", url: window.location.origin };
+    try {
+      if (navigator.share) return await navigator.share(data);
+      await navigator.clipboard.writeText(`${data.text} ${data.url}`);
+      setCopied(true);
+    } catch {}
+  };
+  return (
+    <Shell>
+      <Header />
+      <div className={`${card} text-center`}>
+        <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">You&apos;re on the list</div>
+        <h1 className="mt-1 text-2xl font-bold">Welcome, {user.name.split(" ")[0] || "friend"}</h1>
+        <p className="mt-2 text-sm text-stone-600">Picking opens on <b>{LAUNCH.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</b>. We&apos;ll text you when it does.</p>
+        <div className="mt-5 grid grid-cols-4 gap-2">
+          {parts.map(([label, v]) => (
+            <div key={label} className="rounded-xl bg-rose-950 py-3 text-white">
+              <div className="font-mono text-2xl font-bold tabular-nums">{pad(v)}</div>
+              <div className="text-[10px] uppercase tracking-widest text-white/60">{label}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 text-sm text-stone-600">
+          <b className="text-rose-600">{count ?? "…"}</b> {count === 1 ? "student has" : "students have"} joined so far. The more who join, the better your odds.
+        </p>
+        <button onClick={share} className={`${btn} mt-4 w-full`}>{copied ? "Link copied" : "Invite a friend"}</button>
+      </div>
+      <div className={`${card} mt-4 space-y-2 text-sm text-stone-600`}>
+        <div className="font-bold text-rose-950">How it works</div>
+        <p><b>1.</b> Each week, pick one person. No photos, no profiles, just a name.</p>
+        <p><b>2.</b> Your pick is private. They only find out if they picked you too.</p>
+        <p><b>3.</b> If it&apos;s mutual, you both get a match and 48 hours to connect.</p>
+      </div>
+    </Shell>
+  );
+}
 
 function LiveCount() {
   const [n, setN] = useState(412);
@@ -27,7 +83,7 @@ function LiveCount() {
 
 export default function Pick() {
   const router = useRouter();
-  const [user, , userReady] = useStored("lumatch_user", null);
+  const { user, ready: userReady } = useAuth();
   const [pick, setPick] = useStored("lumatch_pick", null);
   const [result, setResult] = useStored("lumatch_result", null);
   const [, setMatchedAt] = useStored("lumatch_matched_at", null);
@@ -61,10 +117,11 @@ export default function Pick() {
   };
 
   if (!userReady || !user) return null;
+  if (Date.now() < LAUNCH.getTime()) return <Waitlist user={user} />;
 
   return (
     <Shell>
-      <Header user={user} />
+      <Header demo />
       <h1 className="text-2xl font-bold">This week&apos;s pick</h1>
       <p className="mb-4 text-sm text-rose-700">No photos. No profiles. Just a name, so you have to actually know them. One pick per week.</p>
 
