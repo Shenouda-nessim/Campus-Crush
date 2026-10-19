@@ -1,23 +1,23 @@
 import Link from "next/link";
 import { Shell, Logo, card } from "../lib";
 
-export const metadata = { title: "Terms of Service | LUM" };
+export const metadata = { title: "Terms of Service | LUMATCH" };
 
 const sections = [
-  ["Who can use LUM", "LUM is for current Lehigh University students who are 18 or older and have a verified @lehigh.edu email. You may only create one account, and you must give accurate information."],
-  ["How LUM works", "Each week you may pick one person. Your pick is private. The person you pick is only told if they also picked you. A mutual pick creates a match. Matches are not guaranteed, and we make no promise that you will match with anyone."],
-  ["Respect and safety", "Be kind. Do not harass, pressure, threaten, impersonate, or spam anyone, and do not use LUM for anything illegal. Never share another person's information. We may suspend or remove accounts that break these rules, without notice."],
-  ["Meeting in person", "LUM does not screen, vet, or supervise anyone, and we are not responsible for what happens when people meet. Meet in a public place, tell a friend where you are going, and leave if you feel uncomfortable."],
+  ["Who can use LUMATCH", "LUMATCH is for current Lehigh University students who are 18 or older and have a verified @lehigh.edu email. You may only create one account, and you must give accurate information."],
+  ["How LUMATCH works", "Each week you may pick one person. Your pick is private. The person you pick is only told if they also picked you. A mutual pick creates a match. Matches are not guaranteed, and we make no promise that you will match with anyone."],
+  ["Respect and safety", "Be kind. Do not harass, pressure, threaten, impersonate, or spam anyone, and do not use LUMATCH for anything illegal. Never share another person's information. We may suspend or remove accounts that break these rules, without notice."],
+  ["Meeting in person", "LUMATCH does not screen, vet, or supervise anyone, and we are not responsible for what happens when people meet. Meet in a public place, tell a friend where you are going, and leave if you feel uncomfortable."],
   ["Phone numbers and texts", "You may be texted about your weekly results. Message and data rates may apply, and you can opt out at any time. Your number is shared with a match only if you both choose to swap numbers."],
-  ["Your content", "You are responsible for what you provide. You give LUM permission to use your name and picks only to run the service as described in our Privacy Policy."],
-  ["No warranty", "LUM is provided as is, without warranties of any kind. To the extent allowed by law, LUM and its creators are not liable for any damages arising from your use of the service or from interactions with other users."],
-  ["Changes and ending your account", "We may update these Terms or the service. If you keep using LUM after a change, you accept the update. You can delete your account at any time by contacting us."],
+  ["Your content", "You are responsible for what you provide. You give LUMATCH permission to use your name and picks only to run the service as described in our Privacy Policy."],
+  ["No warranty", "LUMATCH is provided as is, without warranties of any kind. To the extent allowed by law, LUMATCH and its creators are not liable for any damages arising from your use of the service or from interactions with other users."],
+  ["Changes and ending your account", "We may update these Terms or the service. If you keep using LUMATCH after a change, you accept the update. You can delete your account at any time by contacting us."],
   ["Contact", "Questions about these Terms? Contact us at [your contact email]."],
 ];
 
 export default function Terms() {
   return (
-    <Shell>
+    <Shell size="prose">
       <Link href="/" className="mb-4 inline-block text-sm text-stone-500 underline">← Back</Link>
       <div className={card}>
         <Logo className="text-xl" />

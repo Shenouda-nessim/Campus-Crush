@@ -42,7 +42,7 @@ function Waitlist({ user, opensAt, now }) {
   const count = useSignupCount();
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const data = { title: "LUM", text: "Join LUM: pick one Lehigh student a week. They only know if they picked you too.", url: window.location.origin };
+    const data = { title: "LUMATCH", text: "Join LUMATCH: pick one Lehigh student a week. They only know if they picked you too.", url: window.location.origin };
     try {
       if (navigator.share) return await navigator.share(data);
       await navigator.clipboard.writeText(`${data.text} ${data.url}`);
@@ -50,8 +50,9 @@ function Waitlist({ user, opensAt, now }) {
     } catch {}
   };
   return (
-    <Shell>
+    <Shell size="wide">
       <Header />
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
       <div className={`${card} text-center`}>
         <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">You&apos;re on the list</div>
         <h1 className="mt-1 text-2xl font-bold">Welcome, {user.name.split(" ")[0] || "friend"}</h1>
@@ -63,13 +64,14 @@ function Waitlist({ user, opensAt, now }) {
         <button onClick={share} className={`${btn} mt-4 w-full`}>{copied ? "Link copied" : "Invite a friend"}</button>
       </div>
       <HowItWorks />
+      </div>
     </Shell>
   );
 }
 
 function HowItWorks() {
   return (
-    <div className={`${card} mt-4 space-y-2 text-sm text-stone-600`}>
+    <div className={`${card} mt-4 space-y-2 text-sm text-stone-600 md:mt-0`}>
       <div className="font-bold text-rose-950">How it works</div>
       <p><b>1.</b> Each week, pick one person. No photos, no profiles, just a name.</p>
       <p><b>2.</b> Your pick is private. They only find out if they picked you too.</p>
@@ -158,6 +160,7 @@ export default function Pick() {
   const first = (target?.name || "them").split(" ")[0];
 
   let body;
+  let listMode = false;
   if (now >= week.revealAt) {
     if (!pick) {
       body = (
@@ -227,13 +230,14 @@ export default function Pick() {
       </div>
     );
   } else {
+    listMode = true;
     body = (
       <>
         <input
           value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name…"
-          className="mb-4 w-full rounded-xl border border-rose-200 bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-pink-400"
+          className="mb-4 w-full rounded-xl border border-rose-200 bg-white px-5 py-3 outline-none focus:ring-2 focus:ring-pink-400 md:max-w-md"
         />
-        <ul className="space-y-3">
+        <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {list.map((s) => (
             <li key={s.id} className={`${card} flex items-center gap-4 !p-4`}>
               <div className="flex-1">
@@ -243,19 +247,19 @@ export default function Pick() {
               <button onClick={() => setConfirming(s)} className={`${btn} !px-4 !py-2 text-sm`}>Pick</button>
             </li>
           ))}
-          {people.length === 0 && <li className="text-center text-sm text-stone-500">No one else has joined yet. Invite friends!</li>}
-          {people.length > 0 && list.length === 0 && <li className="text-center text-stone-500">No students found.</li>}
+          {people.length === 0 && <li className="text-center text-sm text-stone-500 md:col-span-full">No one else has joined yet. Invite friends!</li>}
+          {people.length > 0 && list.length === 0 && <li className="text-center text-stone-500 md:col-span-full">No students found.</li>}
         </ul>
       </>
     );
   }
 
   return (
-    <Shell>
+    <Shell size="wide">
       <Header />
-      <h1 className="text-2xl font-bold">This week&apos;s pick</h1>
-      <p className="mb-4 text-sm text-rose-700">No photos. No profiles. Just a name, so you have to actually know them. One pick per week.</p>
-      {body}
+      <h1 className={`text-2xl font-bold ${listMode ? "" : "md:text-center"}`}>This week&apos;s pick</h1>
+      <p className={`mb-4 text-sm text-rose-700 ${listMode ? "" : "md:text-center"}`}>No photos. No profiles. Just a name, so you have to actually know them. One pick per week.</p>
+      {listMode ? body : <div className="mx-auto w-full max-w-md">{body}</div>}
       {!pick && open && !confirming && <p className="mt-4 text-center text-xs text-stone-500">Picking closes {fmt(week.revealAt)}.</p>}
     </Shell>
   );

@@ -147,9 +147,10 @@ export default function Match() {
   const initials = partner.name.split(" ").map((w) => w[0]).join("");
 
   return (
-    <Shell>
+    <Shell size="wide">
       <Header />
-      <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+       <div className="space-y-4">
         <div className={card}>
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-950 text-lg font-bold text-white">{initials}</div>
@@ -162,7 +163,8 @@ export default function Match() {
           <Countdown start={week.revealAt} />
         </div>
         <Swap week={week} user={user} partnerUid={partner.uid} first={first} />
-        <DateIdea first={first} />
+       </div>
+       <DateIdea first={first} />
       </div>
     </Shell>
   );

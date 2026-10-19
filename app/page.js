@@ -45,13 +45,14 @@ export default function SignUp() {
   };
 
   return (
-    <Shell>
-      <div className="flex min-h-[85vh] flex-col justify-center md:min-h-[700px]">
-        <div className="mb-8 text-center">
-          <h1 className="mt-2 text-5xl"><Logo /></h1>
-          <p className="mt-3 text-rose-800">Pick one person each week.<br />They only know if they picked you too.</p>
+    <Shell size="wide">
+      <div className="flex min-h-[85vh] flex-col justify-center lg:grid lg:min-h-[80vh] lg:grid-cols-2 lg:items-center lg:gap-16">
+       <div>
+        <div className="mb-8 text-center lg:text-left">
+          <h1 className="mt-2 text-5xl lg:text-6xl"><Logo /></h1>
+          <p className="mt-3 text-rose-800 lg:mt-5 lg:text-xl">Pick one person each week.<br />They only know if they picked you too.</p>
         </div>
-        <p className="mb-5 flex items-center justify-center gap-2 text-sm text-stone-600">
+        <p className="mb-5 flex items-center justify-center gap-2 text-sm text-stone-600 lg:justify-start">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
@@ -60,6 +61,20 @@ export default function SignUp() {
             {count ? <><b className="text-rose-600">{count}</b> Lehigh {count === 1 ? "student has" : "students have"} joined</> : "Be one of the first Lehigh students to join"}
           </span>
         </p>
+        <ul className="mt-8 hidden space-y-4 text-stone-600 lg:block">
+          {[
+            ["No photos, no profiles", "Just a name. You have to actually know the person."],
+            ["One pick a week", "Choose one Lehigh student. That's it."],
+            ["Private until mutual", "They only find out if they picked you too."],
+          ].map(([t, d]) => (
+            <li key={t} className="flex gap-3">
+              <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-pink-500" />
+              <span><b className="text-rose-950">{t}.</b> {d}</span>
+            </li>
+          ))}
+        </ul>
+       </div>
+       <div className="mx-auto w-full max-w-md lg:max-w-none lg:justify-self-end lg:pl-8">
 
         {mode === "sent" ? (
           <div className={`${card} space-y-3 text-center`}>
@@ -70,7 +85,7 @@ export default function SignUp() {
           </div>
         ) : (
           <form onSubmit={submit} className={`${card} space-y-3`}>
-            <h2 className="text-lg font-bold">{mode === "join" ? "Join LUM" : "Sign in"}</h2>
+            <h2 className="text-lg font-bold">{mode === "join" ? "Join LUMATCH" : "Sign in"}</h2>
             {mode === "join" && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" className={field} />}
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" className={field} />
             {mode === "join" && (
@@ -98,7 +113,7 @@ export default function SignUp() {
             {error && <p className="text-sm text-red-600">{error}</p>}
             <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : mode === "join" ? "Email me a sign-in link" : "Email me a sign-in link"}</button>
             <button type="button" onClick={() => { setMode(mode === "join" ? "signin" : "join"); setError(""); }} className="w-full text-sm text-stone-500 underline">
-              {mode === "join" ? "Already joined? Sign in" : "New here? Join LUM"}
+              {mode === "join" ? "Already joined? Sign in" : "New here? Join LUMATCH"}
             </button>
           </form>
         )}
@@ -106,6 +121,7 @@ export default function SignUp() {
         <p className="mt-5 text-center text-xs text-stone-500">
           <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
         </p>
+       </div>
       </div>
     </Shell>
   );

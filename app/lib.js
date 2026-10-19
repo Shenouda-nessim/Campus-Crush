@@ -44,21 +44,23 @@ export function useStored(key, initial) {
   return [value, set, ready];
 }
 
-export function Shell({ children }) {
+export function Shell({ children, size = "narrow" }) {
   return (
-    <div className="min-h-screen bg-rose-100 text-rose-950 md:min-h-full">
-      <div className="mx-auto w-full max-w-md px-4 py-6">{children}</div>
+    <div className="min-h-screen bg-rose-100 text-rose-950">
+      <div className={`mx-auto w-full px-4 py-6 ${size === "wide" ? "max-w-md md:max-w-5xl md:px-8 md:py-10" : size === "prose" ? "max-w-md md:max-w-2xl md:py-10" : "max-w-md md:py-10"}`}>
+        {children}
+      </div>
     </div>
   );
 }
 
 export function Logo({ className = "" }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-bold tracking-[0.25em] text-rose-950 ${className}`}>
+    <span className={`inline-flex items-center gap-2 font-bold tracking-[0.18em] text-rose-950 ${className}`}>
       <svg viewBox="0 0 24 24" className="h-[0.9em] w-[0.9em] text-pink-500" fill="currentColor" aria-hidden="true">
         <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" />
       </svg>
-      LUM
+      LUMATCH
     </span>
   );
 }

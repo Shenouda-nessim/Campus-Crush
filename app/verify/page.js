@@ -25,7 +25,7 @@ export default function Verify() {
       const cred = await completeLink(addr);
       if (!isLehighEmail(cred.user.email || "")) {
         await logOut();
-        setError("LUM is only for @lehigh.edu emails.");
+        setError("LUMATCH is only for @lehigh.edu emails.");
         return setStep("invalid");
       }
       if (await hasProfile(cred.user.uid)) { clearPending(); return router.replace("/pick"); }
