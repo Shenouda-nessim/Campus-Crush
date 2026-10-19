@@ -9,33 +9,90 @@ service cloud.firestore {
         && request.auth.token.email.matches('.*@lehigh[.]edu');
     }
 
-    function userDoc() {
-      return /databases/$(database)/documents/users/$(request.auth.uid);
-    }
+    function week() { return get(/databases/$(database)/documents/meta/week).data; }
+    function nowMs() { return request.time.toMillis(); }
 
-    // Each student can only ever read or delete their own profile. Nobody can list users.
+    // ---- Profiles: private. A student can only read or delete their own. Nobody can list users.
     match /users/{uid} {
       allow read, delete: if isLehigh() && request.auth.uid == uid;
       allow create: if isLehigh() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'classYear', 'createdAt'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 80
         && request.resource.data.phone is string
         && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 20
+        && request.resource.data.classYear in ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate']
         && request.resource.data.createdAt == request.time;
     }
 
-    // Public sign-up counter. It can only go up by one, and only in the same write
-    // that creates the student's own profile.
+    // ---- Directory: just a name and class year, visible to verified Lehigh students (the pick list).
+    match /directory/{uid} {
+      allow read: if isLehigh();
+      allow create: if isLehigh() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'classYear'])
+        && request.resource.data.name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
+        && request.resource.data.classYear == getAfter(/databases/$(database)/documents/users/$(uid)).data.classYear;
+    }
+
+    // ---- Public sign-up counter. Can only go up by one, in the same write that creates a profile.
     match /meta/stats {
       allow read: if true;
-      allow create: if isLehigh() && !exists(userDoc()) && existsAfter(userDoc())
+      allow create: if isLehigh()
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.keys().hasOnly(['signups'])
         && request.resource.data.signups == 1;
-      allow update: if isLehigh() && !exists(userDoc()) && existsAfter(userDoc())
+      allow update: if isLehigh()
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.keys().hasOnly(['signups'])
         && request.resource.data.signups == resource.data.signups + 1;
+    }
+
+    // ---- Current week. Set by the admin in the Firebase console: { id, opensAt, revealAt } (ms since epoch).
+    match /meta/week {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---- Picks. One per student per week (the doc id enforces it), and locked once made.
+    // You can always read your own pick. After the reveal time you can read someone else's pick
+    // of you ONLY if you also picked them, so a mutual pick is the only thing anyone ever learns.
+    match /picks/{pickId} {
+      allow create: if isLehigh()
+        && request.resource.data.keys().hasOnly(['week', 'from', 'to'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.week == week().id
+        && pickId == week().id + '_' + request.auth.uid
+        && nowMs() >= week().opensAt && nowMs() < week().revealAt
+        && exists(/databases/$(database)/documents/directory/$(request.resource.data.to));
+      allow get: if isLehigh() && (
+        request.auth.uid == resource.data.from
+        || (nowMs() >= week().revealAt
+            && request.auth.uid == resource.data.to
+            && get(/databases/$(database)/documents/picks/$(resource.data.week + '_' + request.auth.uid)).data.to == resource.data.from)
+      );
+    }
+
+    // ---- Number swaps. A swap can only be created between two people who picked each other.
+    // You can read your match's swap only after you have made yours too.
+    match /swaps/{swapId} {
+      allow create: if isLehigh()
+        && request.resource.data.keys().hasOnly(['week', 'from', 'with', 'phone'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.week == week().id
+        && swapId == week().id + '_' + request.auth.uid
+        && nowMs() >= week().revealAt
+        && request.resource.data.phone == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.phone
+        && get(/databases/$(database)/documents/picks/$(week().id + '_' + request.auth.uid)).data.to == request.resource.data.with
+        && get(/databases/$(database)/documents/picks/$(week().id + '_' + request.resource.data.with)).data.to == request.auth.uid;
+      allow get: if isLehigh() && (
+        request.auth.uid == resource.data.from
+        || (request.auth.uid == resource.data.with
+            && get(/databases/$(database)/documents/swaps/$(resource.data.week + '_' + request.auth.uid)).data.with == resource.data.from)
+      );
     }
   }
 }

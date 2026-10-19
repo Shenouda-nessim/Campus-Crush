@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Logo, card, btn } from "./lib";
-import { isLehighEmail, savePending, sendLink, useAuth, useSignupCount } from "./firebase";
+import { CLASS_YEARS, isLehighEmail, savePending, sendLink, useAuth, useSignupCount } from "./firebase";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
@@ -15,6 +15,7 @@ export default function SignUp() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [classYear, setClassYear] = useState("");
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,13 +28,14 @@ export default function SignUp() {
     if (mode === "join") {
       if (name.trim().split(/\s+/).length < 2) return setError("Enter your first and last name.");
       if (phone.replace(/\D/g, "").length < 10) return setError("Enter a valid phone number.");
+      if (!classYear) return setError("Choose your class year.");
       if (!agree) return setError("Please agree to the Terms and Privacy Policy to continue.");
     }
     if (!isLehighEmail(clean)) return setError("Please use your @lehigh.edu email.");
     setError("");
     setBusy(true);
     try {
-      savePending(mode === "join" ? { email: clean, name: name.trim(), phone: phone.trim() } : { email: clean });
+      savePending(mode === "join" ? { email: clean, name: name.trim(), phone: phone.trim(), classYear } : { email: clean });
       await sendLink(clean);
       setMode("sent");
     } catch (err) {
@@ -71,6 +73,12 @@ export default function SignUp() {
             <h2 className="text-lg font-bold">{mode === "join" ? "Join LUM" : "Sign in"}</h2>
             {mode === "join" && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" className={field} />}
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" className={field} />
+            {mode === "join" && (
+              <select value={classYear} onChange={(e) => setClassYear(e.target.value)} className={field}>
+                <option value="">Class year</option>
+                {CLASS_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            )}
             {mode === "join" && (
               <>
                 <div>

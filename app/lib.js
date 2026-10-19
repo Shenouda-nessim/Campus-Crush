@@ -3,47 +3,25 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logOut } from "./firebase";
 
-export const STUDENTS = [
-  { id: "emma", name: "Emma Carter", year: "Junior", major: "Psychology", emoji: "🦋", phone: "(610) 555-0142" },
-  { id: "noah", name: "Noah Patel", year: "Senior", major: "Computer Science", emoji: "🎸", phone: "(484) 555-0187" },
-  { id: "olivia", name: "Olivia Nguyen", year: "Sophomore", major: "Biology", emoji: "🌸", phone: "(215) 555-0119" },
-  { id: "liam", name: "Liam Johnson", year: "Freshman", major: "Mechanical Engineering", emoji: "🏀", phone: "(610) 555-0166" },
-  { id: "ava", name: "Ava Martinez", year: "Junior", major: "Journalism", emoji: "📸", phone: "(267) 555-0173" },
-  { id: "ethan", name: "Ethan Brooks", year: "Senior", major: "Finance", emoji: "📈", phone: "(484) 555-0128" },
-  { id: "mia", name: "Mia Thompson", year: "Sophomore", major: "Art & Architecture", emoji: "🎨", phone: "(610) 555-0151" },
-  { id: "jack", name: "Jack Rivera", year: "Junior", major: "Environmental Science", emoji: "🌲", phone: "(215) 555-0194" },
-  { id: "sophia", name: "Sophia Kim", year: "Senior", major: "Chemical Engineering", emoji: "🧪", phone: "(610) 555-0135" },
-  { id: "lucas", name: "Lucas Romano", year: "Sophomore", major: "Economics", emoji: "⚽", phone: "(484) 555-0121" },
-  { id: "chloe", name: "Chloe Anderson", year: "Freshman", major: "Music", emoji: "🎻", phone: "(267) 555-0158" },
-  { id: "mason", name: "Mason Davis", year: "Junior", major: "Political Science", emoji: "🗳️", phone: "(215) 555-0137" },
-  { id: "zoe", name: "Zoe Williams", year: "Senior", major: "Neuroscience", emoji: "🧠", phone: "(610) 555-0183" },
-  { id: "ryan", name: "Ryan O'Connor", year: "Sophomore", major: "Business", emoji: "🍕", phone: "(484) 555-0112" },
-  { id: "priya", name: "Priya Shah", year: "Junior", major: "Data Science", emoji: "📊", phone: "(267) 555-0146" },
-  { id: "tyler", name: "Tyler Green", year: "Freshman", major: "Physics", emoji: "🚀", phone: "(610) 555-0177" },
-];
-
-// Fake "AI" date plans (swap for a real LLM call later). {first} is filled in at runtime.
+// Fake "AI" date plans (swap for a real LLM call later).
 export const DATE_PLANS = {
   food: {
     title: "Taco crawl + dessert on South Side",
-    steps: ["6:00 PM — Tacos at a cozy spot on Third Street (about 10 min from campus)", "7:15 PM — Walk across the Hill-to-Hill Bridge for the skyline view", "8:00 PM — Split a dessert at a local bakery and swap 20 Questions answers"],
+    steps: ["6:00 PM: Tacos at a cozy spot on Third Street (about 10 min from campus)", "7:15 PM: Walk across the Hill-to-Hill Bridge for the skyline view", "8:00 PM: Split a dessert at a local bakery"],
   },
   fun: {
     title: "Arcade + mini-golf night",
-    steps: ["6:30 PM — Arcade showdown, loser buys the snacks", "7:30 PM — Mini-golf (trash talk encouraged)", "8:30 PM — Hot chocolate and a debrief of who really won"],
+    steps: ["6:30 PM: Arcade showdown, loser buys the snacks", "7:30 PM: Mini-golf (trash talk encouraged)", "8:30 PM: Hot chocolate and a debrief of who really won"],
   },
   chill: {
     title: "Coffee + campus sunset walk",
-    steps: ["4:30 PM — Coffee on Main Street, low pressure and easy to extend", "5:30 PM — Sunset walk up the Rathbone hill", "6:15 PM — Grab a slice and see where the night goes"],
+    steps: ["4:30 PM: Coffee on Main Street, low pressure and easy to extend", "5:30 PM: Sunset walk up the Rathbone hill", "6:15 PM: Grab a slice and see where the night goes"],
   },
   outdoors: {
     title: "Sunset hike at the Monocacy Nature Center",
-    steps: ["4:00 PM — Pack snacks and a thermos of something warm", "4:30 PM — Easy loop trail, great photo spots", "6:00 PM — Hot cider afterwards and share your favorite trail songs"],
+    steps: ["4:00 PM: Pack snacks and a thermos of something warm", "4:30 PM: Easy loop trail, great photo spots", "6:00 PM: Hot cider afterwards and share your favorite trail songs"],
   },
 };
-
-// These two fake users already picked the logged-in user.
-export const PICKED_YOU = ["emma", "noah"];
 
 // Tiny localStorage-backed state hook. `ready` is false until the client has read storage.
 export function useStored(key, initial) {
@@ -66,7 +44,7 @@ export function useStored(key, initial) {
   return [value, set, ready];
 }
 
-export function Shell({ children, wide }) {
+export function Shell({ children }) {
   return (
     <div className="min-h-screen bg-rose-100 text-rose-950 md:min-h-full">
       <div className="mx-auto w-full max-w-md px-4 py-6">{children}</div>
@@ -85,22 +63,15 @@ export function Logo({ className = "" }) {
   );
 }
 
-const pill = "rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white";
-
-export function Header({ demo }) {
+export function Header() {
   const router = useRouter();
-  const reset = () => {
-    Object.keys(localStorage).filter((k) => k.startsWith("lumatch_")).forEach((k) => localStorage.removeItem(k));
-    window.location.href = "/pick";
-  };
   const out = async () => { await logOut(); router.replace("/"); };
   return (
     <header className="mb-5 flex items-center justify-between">
       <Logo className="text-2xl" />
-      <div className="flex items-center gap-2">
-        {demo && <button onClick={reset} className={pill}>Reset demo</button>}
-        <button onClick={out} className={pill}>Sign out</button>
-      </div>
+      <button onClick={out} className="rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white">
+        Sign out
+      </button>
     </header>
   );
 }

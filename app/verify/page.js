@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Logo, card, btn } from "../lib";
-import { auth, clearPending, completeLink, createProfile, hasProfile, isLehighEmail, isLink, logOut, readPending } from "../firebase";
+import { CLASS_YEARS, auth, clearPending, completeLink, createProfile, hasProfile, isLehighEmail, isLink, logOut, readPending } from "../firebase";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
@@ -15,6 +15,7 @@ export default function Verify() {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [classYear, setClassYear] = useState("");
 
   // Finishes sign-in, then creates the profile if this is a new student.
   const finish = async (addr) => {
@@ -29,7 +30,7 @@ export default function Verify() {
       }
       if (await hasProfile(cred.user.uid)) { clearPending(); return router.replace("/pick"); }
       const p = readPending();
-      if (p?.name && p?.phone) {
+      if (p?.name && p?.phone && p?.classYear) {
         await createProfile(cred.user, p);
         clearPending();
         return router.replace("/pick");
@@ -54,8 +55,9 @@ export default function Verify() {
     e.preventDefault();
     if (name.trim().split(/\s+/).length < 2) return setError("Enter your first and last name.");
     if (phone.replace(/\D/g, "").length < 10) return setError("Enter a valid phone number.");
+    if (!classYear) return setError("Choose your class year.");
     try {
-      await createProfile(auth().currentUser, { name, phone });
+      await createProfile(auth().currentUser, { name, phone, classYear });
       clearPending();
       router.replace("/pick");
     } catch {
@@ -83,6 +85,10 @@ export default function Verify() {
               <h2 className="text-lg font-bold">One last step</h2>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" className={field} />
               <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" className={field} />
+              <select value={classYear} onChange={(e) => setClassYear(e.target.value)} className={field}>
+                <option value="">Class year</option>
+                {CLASS_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
               {error && <p className="text-sm text-red-600">{error}</p>}
               <button className={`${btn} w-full`}>Finish</button>
             </form>

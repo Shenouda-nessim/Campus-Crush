@@ -4,7 +4,9 @@ import { getApps, initializeApp } from "firebase/app";
 import {
   getAuth, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut,
 } from "firebase/auth";
-import { doc, getDoc, getFirestore, increment, onSnapshot, serverTimestamp, writeBatch } from "firebase/firestore";
+import {
+  collection, doc, getDoc, getDocs, getFirestore, increment, onSnapshot, serverTimestamp, setDoc, writeBatch,
+} from "firebase/firestore";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -45,13 +47,15 @@ export async function hasProfile(uid) {
 }
 
 // Creates the profile and bumps the public sign-up counter in one atomic write.
-export async function createProfile(fu, { name, phone }) {
+export async function createProfile(fu, { name, phone, classYear }) {
   const statsRef = doc(db(), "meta", "stats");
   const stats = await getDoc(statsRef);
   const batch = writeBatch(db());
   batch.set(doc(db(), "users", fu.uid), {
-    name: name.trim(), phone: phone.trim(), email: fu.email, createdAt: serverTimestamp(),
+    name: name.trim(), phone: phone.trim(), email: fu.email, classYear, createdAt: serverTimestamp(),
   });
+  // The directory is the only thing other students can see: a name and class year.
+  batch.set(doc(db(), "directory", fu.uid), { name: name.trim(), classYear });
   if (stats.exists()) batch.update(statsRef, { signups: increment(1) });
   else batch.set(statsRef, { signups: 1 });
   await batch.commit();
@@ -76,8 +80,65 @@ export function useAuth() {
         const s = await getDoc(doc(db(), "users", fu.uid));
         if (s.exists()) p = s.data();
       } catch {}
-      setState({ user: { uid: fu.uid, email: fu.email, name: p?.name || "", phone: p?.phone || "", hasProfile: !!p }, ready: true });
+      setState({ user: { uid: fu.uid, email: fu.email, name: p?.name || "", phone: p?.phone || "", classYear: p?.classYear || "", hasProfile: !!p }, ready: true });
     });
   }, []);
   return state;
 }
+
+// ---------------- Weekly picking ----------------
+
+// Current week, set by the admin in Firestore at meta/week: { id, opensAt, revealAt } (ms since epoch).
+export function useWeek() {
+  const [state, setState] = useState({ week: null, ready: false });
+  useEffect(() => {
+    return onSnapshot(
+      doc(db(), "meta", "week"),
+      (s) => setState({ week: s.exists() ? s.data() : null, ready: true }),
+      () => setState({ week: null, ready: true })
+    );
+  }, []);
+  return state;
+}
+
+export async function getDirectory() {
+  const snap = await getDocs(collection(db(), "directory"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function getName(uid) {
+  const s = await getDoc(doc(db(), "directory", uid));
+  return s.exists() ? s.data() : null;
+}
+
+export async function getMyPick(week, uid) {
+  const s = await getDoc(doc(db(), "picks", `${week.id}_${uid}`));
+  return s.exists() ? s.data() : null;
+}
+
+export const lockPick = (week, uid, to) =>
+  setDoc(doc(db(), "picks", `${week.id}_${uid}`), { week: week.id, from: uid, to });
+
+// You can only read their pick if it is mutual (enforced by the security rules).
+export async function isMutual(week, uid, to) {
+  try {
+    const s = await getDoc(doc(db(), "picks", `${week.id}_${to}`));
+    return s.exists() && s.data().to === uid;
+  } catch {
+    return false;
+  }
+}
+
+export const sendSwap = (week, uid, withUid, phone) =>
+  setDoc(doc(db(), "swaps", `${week.id}_${uid}`), { week: week.id, from: uid, with: withUid, phone });
+
+export async function readSwap(week, uid) {
+  try {
+    const s = await getDoc(doc(db(), "swaps", `${week.id}_${uid}`));
+    return s.exists() ? s.data() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const CLASS_YEARS = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate"];
