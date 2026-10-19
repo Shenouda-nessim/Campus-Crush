@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shell, Header, card, btn } from "../lib";
+import { GoalBar, Shell, Header, card, btn } from "../lib";
 import { LAUNCH, getDirectory, getMyPick, getName, isMutual, lockPick, useAuth, useSignupCount, useWeek } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -58,9 +58,8 @@ function Waitlist({ user, opensAt, now }) {
         <h1 className="mt-1 text-2xl font-bold">Welcome, {user.name.split(" ")[0] || "friend"}</h1>
         <p className="mt-2 text-sm text-stone-600">Picking opens <b>{fmt(opensAt)}</b>.</p>
         <div className="mt-5"><Clock ms={opensAt - now} /></div>
-        <p className="mt-5 text-sm text-stone-600">
-          <b className="text-rose-600">{count ?? "…"}</b> {count === 1 ? "student has" : "students have"} joined so far. The more who join, the better your odds.
-        </p>
+        <GoalBar count={count} className="mt-5 text-left" />
+        <p className="mt-2 text-xs text-stone-500">The more students who join, the better your odds of a match.</p>
         <button onClick={share} className={`${btn} mt-4 w-full`}>{copied ? "Link copied" : "Invite a friend"}</button>
       </div>
       <HowItWorks />

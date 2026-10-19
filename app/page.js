@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shell, Logo, card, btn } from "./lib";
+import { GoalBar, Shell, Logo, card, btn } from "./lib";
 import { CLASS_YEARS, isLehighEmail, savePending, sendLink, useAuth, useSignupCount } from "./firebase";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
@@ -57,15 +57,7 @@ export default function SignUp() {
             Pick them in secret. If they picked you too, it&apos;s a match. If not, they&apos;ll never know.
           </p>
         </div>
-        <p className="mb-5 flex items-center justify-center gap-2 text-sm text-stone-600 lg:justify-start">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
-          <span>
-            {count ? <><b className="text-rose-600">{count}</b> Lehigh {count === 1 ? "student has" : "students have"} joined</> : "Be one of the first Lehigh students to join"}
-          </span>
-        </p>
+        <GoalBar count={count} className="mx-auto mb-5 max-w-sm lg:mx-0" />
         <ul className="mt-8 hidden space-y-4 text-stone-600 lg:block">
           {[
             ["Maybe they like you too", "You'll never know unless someone says something. Now neither of you has to."],
