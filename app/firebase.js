@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { getApps, initializeApp } from "firebase/app";
 import {
-  getAuth, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut,
+  getAuth, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut,
 } from "firebase/auth";
 import {
   collection, doc, getDoc, getDocs, getFirestore, increment, onSnapshot, serverTimestamp, setDoc, writeBatch,
@@ -142,3 +142,21 @@ export async function readSwap(week, uid) {
 }
 
 export const CLASS_YEARS = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate"];
+
+// ---------------- Email code sign-in ----------------
+export const USE_CODES = process.env.NEXT_PUBLIC_EMAIL_CODES === "1";
+
+async function api(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "failed"), { code: data.error || "failed" });
+  return data;
+}
+
+export const requestCode = (email) => api("/api/send-code", { email: email.trim().toLowerCase() });
+
+export async function submitCode(email, code) {
+  const { token } = await api("/api/verify-code", { email: email.trim().toLowerCase(), code });
+  const cred = await signInWithCustomToken(auth(), token);
+  return cred.user;
+}

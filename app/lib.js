@@ -82,20 +82,17 @@ export const card = "rounded-2xl bg-white p-5 border border-rose-200 shadow-sm";
 export const btn =
   "rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-2.5 font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:hover:scale-100";
 
-// Honest sign-up progress: the real count against a launch goal.
-export const GOAL = 224;
-export function GoalBar({ count, className = "" }) {
-  const n = count ?? 0;
-  const pct = Math.min(100, Math.round((n / GOAL) * 100));
+// Real sign-up count, shown only once it is big enough to be encouraging.
+export const SHOW_COUNT_AT = 20;
+export function JoinStat({ count, className = "", early = "Join the first Lehigh students on LUMATCH" }) {
+  const show = (count ?? 0) >= SHOW_COUNT_AT;
   return (
-    <div className={className}>
-      <div className="flex items-center justify-between gap-3 text-sm text-stone-600">
-        <span><b className="text-rose-600">{n}</b> of {GOAL} Lehigh students joined</span>
-        <span className="text-xs text-stone-400">goal for launch</span>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-rose-200">
-        <div className="h-full rounded-full bg-pink-500 transition-all duration-700" style={{ width: `${Math.max(pct, 2)}%` }} />
-      </div>
-    </div>
+    <p className={`flex items-center gap-2 text-sm text-stone-600 ${className}`}>
+      <span className="relative flex h-2 w-2 shrink-0">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+      </span>
+      <span>{show ? <><b className="text-rose-600">{count}</b> Lehigh students have joined LUMATCH</> : early}</span>
+    </p>
   );
 }

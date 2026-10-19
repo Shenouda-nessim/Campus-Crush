@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { GoalBar, Shell, Logo, card, btn } from "./lib";
-import { CLASS_YEARS, isLehighEmail, savePending, sendLink, useAuth, useSignupCount } from "./firebase";
+import { JoinStat, Shell, Logo, card, btn } from "./lib";
+import {
+  CLASS_YEARS, USE_CODES, clearPending, createProfile, hasProfile, isLehighEmail, logOut, requestCode, savePending, sendLink, submitCode, useAuth, useSignupCount,
+} from "./firebase";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
@@ -19,8 +21,10 @@ export default function SignUp() {
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [finishing, setFinishing] = useState(false);
 
-  useEffect(() => { if (ready && user) router.replace("/pick"); }, [ready, user, router]);
+  useEffect(() => { if (ready && user && !finishing) router.replace("/pick"); }, [ready, user, finishing, router]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -35,13 +39,64 @@ export default function SignUp() {
     setError("");
     setBusy(true);
     try {
+      if (USE_CODES) {
+        await requestCode(clean);
+        setCode("");
+        setMode("code");
+        setBusy(false);
+        return;
+      }
       savePending(mode === "join" ? { email: clean, name: name.trim(), phone: phone.trim(), classYear } : { email: clean });
       await sendLink(clean);
       setMode("sent");
     } catch (err) {
-      setError(err?.code === "auth/too-many-requests" ? "Too many tries. Please wait a few minutes." : "We couldn't send the email. Check the address and try again.");
+      const c = err?.code;
+      setError(
+        c === "auth/too-many-requests" || c === "too-soon" || c === "too-many" ? "Too many tries. Please wait a minute and try again."
+        : c === "not-configured" ? "Email sign-in isn't set up yet. Please try again later."
+        : "We couldn't send the email. Check the address and try again."
+      );
     }
     setBusy(false);
+  };
+
+  const verify = async (e) => {
+    e.preventDefault();
+    if (code.replace(/\D/g, "").length !== 6) return setError("Enter the 6-digit code from your email.");
+    setError("");
+    setBusy(true);
+    setFinishing(true); // don't redirect until the profile is saved
+    try {
+      const u = await submitCode(email, code);
+      if (!(await hasProfile(u.uid))) {
+        if (name && phone && classYear) await createProfile(u, { name, phone, classYear });
+        else {
+          await logOut();
+          setFinishing(false);
+          setMode("join");
+          setBusy(false);
+          return setError("We couldn't find your account. Please join first.");
+        }
+      }
+      clearPending();
+      router.replace("/pick");
+    } catch (err) {
+      setFinishing(false);
+      const c = err?.code;
+      setError(
+        c === "wrong" ? "That code isn't right. Check it and try again."
+        : c === "expired" ? "That code expired. Go back and request a new one."
+        : c === "locked" ? "Too many wrong tries. Request a new code."
+        : "Something went wrong. Please try again."
+      );
+    }
+    setBusy(false);
+  };
+
+  const resend = async () => {
+    setError("");
+    try { await requestCode(email); setError("A new code is on its way."); }
+    catch (err) { setError(err?.code === "too-soon" ? "Please wait 30 seconds before asking for another code." : "We couldn't send a new code. Try again soon."); }
   };
 
   return (
@@ -57,7 +112,7 @@ export default function SignUp() {
             Pick them in secret. If they picked you too, it&apos;s a match. If not, they&apos;ll never know.
           </p>
         </div>
-        <GoalBar count={count} className="mx-auto mb-5 max-w-sm lg:mx-0" />
+        <JoinStat count={count} className="mb-5 justify-center lg:justify-start" />
         <ul className="mt-8 hidden space-y-4 text-stone-600 lg:block">
           {[
             ["Maybe they like you too", "You'll never know unless someone says something. Now neither of you has to."],
@@ -73,7 +128,24 @@ export default function SignUp() {
        </div>
        <div className="mx-auto w-full max-w-md lg:max-w-none lg:justify-self-end lg:pl-8">
 
-        {mode === "sent" ? (
+        {mode === "code" ? (
+          <form onSubmit={verify} className={`${card} space-y-3`}>
+            <h2 className="text-lg font-bold">Enter your code</h2>
+            <p className="text-sm text-stone-600">We emailed a 6-digit code to <b>{email.trim().toLowerCase()}</b>. Paste it here to confirm you&apos;re a Lehigh student.</p>
+            <input
+              value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="123456"
+              className={`${field} text-center text-3xl font-bold tracking-[0.4em]`}
+            />
+            {error && <p className={`text-sm ${error.startsWith("A new code") ? "text-emerald-700" : "text-red-600"}`}>{error}</p>}
+            <button disabled={busy} className={`${btn} w-full`}>{busy ? "Checking…" : "Confirm"}</button>
+            <div className="flex justify-between text-sm text-stone-500">
+              <button type="button" onClick={resend} className="underline">Send a new code</button>
+              <button type="button" onClick={() => { setMode(name ? "join" : "signin"); setError(""); }} className="underline">Use a different email</button>
+            </div>
+            <p className="text-center text-xs text-stone-400">Can&apos;t find it? Check your spam or junk folder.</p>
+          </form>
+        ) : mode === "sent" ? (
           <div className={`${card} space-y-3 text-center`}>
             <h2 className="text-lg font-bold">Check your email</h2>
             <p className="text-sm text-stone-600">We sent a sign-in link to <b>{email.trim().toLowerCase()}</b>. Open it on this device to confirm you&apos;re a Lehigh student.</p>
@@ -108,7 +180,7 @@ export default function SignUp() {
               </>
             )}
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : mode === "join" ? "Email me a sign-in link" : "Email me a sign-in link"}</button>
+            <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : USE_CODES ? "Email me a code" : "Email me a sign-in link"}</button>
             <button type="button" onClick={() => { setMode(mode === "join" ? "signin" : "join"); setError(""); }} className="w-full text-sm text-stone-500 underline">
               {mode === "join" ? "Already joined? Sign in" : "New here? Join LUMATCH"}
             </button>
