@@ -66,7 +66,7 @@ test("sends a designed email with a 6-digit code, then signs in once", async () 
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
   const b = writeBatch(db);
   const uid = cred.user.uid;
-  b.set(doc(db, "users", uid), { name: "Ann Lee", phone: "6105550100", email: "ann@lehigh.edu", classYear: "Junior", createdAt: serverTimestamp() });
+  b.set(doc(db, "users", uid), { name: "Ann Lee", email: "ann@lehigh.edu", classYear: "Junior", createdAt: serverTimestamp() });
   b.set(doc(db, "directory", uid), { name: "Ann Lee", classYear: "Junior" });
   b.set(doc(db, "meta", "stats"), { signups: 1 });
   await b.commit(); // would throw if rules rejected it

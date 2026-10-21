@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { CODE_TTL_MS, LEHIGH, codeEmail, emailId, getAdmin, hashCode, json, sendMail } from "../_server.js";
+import { allow, ipOf } from "../_student.js";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,7 @@ export async function POST(req) {
   }
 
   const db = fb.db;
+  if (!(await allow(db, `ip_${emailId(ipOf(req))}`, { max: 20, windowMs: 60 * 60 * 1000 }))) return json({ error: "too-many" }, 429);
   const ref = db.collection("authCodes").doc(emailId(email));
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
   const now = Date.now();

@@ -2,10 +2,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, DATE_PLANS, card, btn } from "../lib";
-import { getMyPick, getName, isMutual, readSwap, sendSwap, useAuth, useWeek } from "../firebase";
+import { DeleteAccount } from "../DeleteAccount";
+import { blockUser, getMyPick, getName, isMutual, readSwap, reportUser, sendSwap, useAuth, useWeek } from "../firebase";
 
 const TWO_DAYS = 48 * 60 * 60 * 1000;
 const pad = (n) => String(n).padStart(2, "0");
+const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
+const ghost = "w-full rounded-xl border border-rose-300 bg-white py-2.5 text-sm font-semibold text-rose-800 hover:bg-pink-50";
 
 function Countdown({ start }) {
   const [now, setNow] = useState(Date.now());
@@ -28,9 +31,12 @@ function Countdown({ start }) {
   );
 }
 
+// Your number is only asked for here, only shared if both of you agree, and cleared out afterwards.
 function Swap({ week, user, partnerUid, first }) {
   const [mine, setMine] = useState(undefined);
   const [theirs, setTheirs] = useState(null);
+  const [phone, setPhone] = useState("");
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -47,11 +53,13 @@ function Swap({ week, user, partnerUid, first }) {
     return () => { live = false; clearInterval(t); };
   }, [week, user.uid, partnerUid]);
 
-  const click = async () => {
+  const send = async (e) => {
+    e.preventDefault();
+    if (phone.replace(/\D/g, "").length < 10) return setError("Enter a valid phone number.");
     setBusy(true); setError("");
     try {
-      await sendSwap(week, user.uid, partnerUid, user.phone);
-      setMine({ phone: user.phone });
+      await sendSwap(week, user.uid, partnerUid, phone.trim());
+      setMine({ phone: phone.trim() });
     } catch {
       setError("Something went wrong. Please try again.");
     }
@@ -63,11 +71,18 @@ function Swap({ week, user, partnerUid, first }) {
       <h2 className="font-bold">Swap numbers</h2>
       <p className="mb-4 mt-1 text-sm text-stone-500">Numbers are only shared if you both agree.</p>
       {mine === undefined && <p className="animate-pulse text-sm text-stone-400">Loading…</p>}
-      {mine === null && <button onClick={click} disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : `Swap numbers with ${first}`}</button>}
+      {mine === null && !asking && <button onClick={() => setAsking(true)} className={`${btn} w-full`}>Swap numbers with {first}</button>}
+      {mine === null && asking && (
+        <form onSubmit={send} className="space-y-2 text-left">
+          <label className="text-xs text-stone-500">Your phone number (shared with {first} only if they agree too)</label>
+          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(610) 555-0100" autoComplete="tel" className={field} autoFocus />
+          <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : "Send my number"}</button>
+        </form>
+      )}
       {mine && !theirs && <p className="animate-pulse text-rose-600">Waiting for {first} to agree…</p>}
       {mine && theirs && (
         <div className="pop-in space-y-2">
-          <div className="rounded-xl bg-rose-50 p-3 text-sm">You: <b>{user.phone}</b></div>
+          <div className="rounded-xl bg-rose-50 p-3 text-sm">You: <b>{mine.phone}</b></div>
           <div className="rounded-xl bg-rose-100 p-3 text-sm">{first}: <b>{theirs.phone}</b></div>
           <p className="pt-2 text-xl font-extrabold text-rose-600">Now go meet in real life!</p>
         </div>
@@ -118,6 +133,65 @@ function DateIdea({ first }) {
   );
 }
 
+// Unmatch/block (silent, permanent) and report.
+function Safety({ user, partnerUid, first }) {
+  const router = useRouter();
+  const [mode, setMode] = useState(null); // block | report | done
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const block = async () => {
+    setBusy(true); setError("");
+    try { await blockUser(user.uid, partnerUid); router.replace("/pick"); }
+    catch { setError("Something went wrong. Please try again."); setBusy(false); }
+  };
+  const report = async (e) => {
+    e.preventDefault();
+    if (!reason.trim()) return setError("Tell us briefly what happened.");
+    setBusy(true); setError("");
+    try { await reportUser(user.uid, partnerUid, reason.trim()); setMode("done"); }
+    catch { setError("Something went wrong. Please try again."); }
+    setBusy(false);
+  };
+
+  return (
+    <section className="text-center text-xs text-stone-500">
+      {mode === null && (
+        <div className="flex justify-center gap-4">
+          <button onClick={() => setMode("block")} className="underline">Unmatch and block</button>
+          <button onClick={() => setMode("report")} className="underline">Report</button>
+        </div>
+      )}
+      {mode === "block" && (
+        <div className={`${card} text-sm`}>
+          <p className="font-semibold text-rose-950">Unmatch {first}?</p>
+          <p className="mt-1 text-stone-600">The match ends. {first} isn&apos;t told, and you won&apos;t see each other again.</p>
+          {error && <p className="mt-2 text-red-600">{error}</p>}
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => setMode(null)} className={ghost}>Cancel</button>
+            <button onClick={block} disabled={busy} className="w-full rounded-xl bg-rose-950 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "…" : "Unmatch and block"}</button>
+          </div>
+        </div>
+      )}
+      {mode === "report" && (
+        <form onSubmit={report} className={`${card} space-y-2 text-left text-sm`}>
+          <p className="font-semibold text-rose-950">Report {first}</p>
+          <p className="text-stone-600">For a fake account, harassment, or anything that made you feel unsafe. We read every report.</p>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} placeholder="What happened?" className={field} />
+          {error && <p className="text-red-600">{error}</p>}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setMode(null)} className={ghost}>Cancel</button>
+            <button disabled={busy} className={`${btn} w-full !py-2.5 text-sm`}>{busy ? "Sending…" : "Send report"}</button>
+          </div>
+        </form>
+      )}
+      {mode === "done" && <p className="text-sm text-stone-600">Thanks. We&apos;ll look into it. You can still unmatch and block anytime.</p>}
+      <p className="mt-3 text-[11px] text-stone-400">Meet in a public place and tell a friend where you&apos;re going.</p>
+    </section>
+  );
+}
+
 export default function Match() {
   const router = useRouter();
   const { user, ready } = useAuth();
@@ -126,7 +200,7 @@ export default function Match() {
 
   useEffect(() => { if (ready && !user) router.replace("/"); }, [ready, user, router]);
 
-  // Only people with a mutual pick can be here.
+  // Only people with a mutual pick (and no block) can be here.
   useEffect(() => {
     if (!user || !week) return;
     let live = true;
@@ -150,22 +224,26 @@ export default function Match() {
     <Shell size="wide">
       <Header />
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
-       <div className="space-y-4">
-        <div className={card}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-950 text-lg font-bold text-white">{initials}</div>
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">It&apos;s a match</div>
-              <h1 className="text-xl font-bold">{partner.name}</h1>
-              <div className="text-sm text-stone-500">{partner.classYear}</div>
+        <div className="space-y-4">
+          <div className={card}>
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-950 text-lg font-bold text-white">{initials}</div>
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">It&apos;s a match</div>
+                <h1 className="text-xl font-bold">{partner.name}</h1>
+                <div className="text-sm text-stone-500">{partner.classYear}</div>
+              </div>
             </div>
+            <Countdown start={week.revealAt} />
           </div>
-          <Countdown start={week.revealAt} />
+          <Swap week={week} user={user} partnerUid={partner.uid} first={first} />
         </div>
-        <Swap week={week} user={user} partnerUid={partner.uid} first={first} />
-       </div>
-       <DateIdea first={first} />
+        <div className="space-y-4">
+          <DateIdea first={first} />
+          <Safety user={user} partnerUid={partner.uid} first={first} />
+        </div>
       </div>
+      <DeleteAccount />
     </Shell>
   );
 }

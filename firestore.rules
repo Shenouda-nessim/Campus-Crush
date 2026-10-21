@@ -10,25 +10,29 @@ service cloud.firestore {
     }
 
     function week() { return get(/databases/$(database)/documents/meta/week).data; }
+    // Picks can be changed until locksAt (defaults to the reveal time if not set).
+    function locksAt() { return week().get('locksAt', week().revealAt); }
     function nowMs() { return request.time.toMillis(); }
+    function isBlocked(a, b) { return exists(/databases/$(database)/documents/blocks/$(a + '_' + b)); }
 
-    // ---- Profiles: private. A student can only read or delete their own. Nobody can list users.
+    // ---- Profiles: private. A student can only read their own. Nobody can list users.
+    // Deleting an account goes through a server route, so a profile can't be re-created under a new name.
     match /users/{uid} {
-      allow read, delete: if isLehigh() && request.auth.uid == uid;
+      allow read: if isLehigh() && request.auth.uid == uid;
       allow create: if isLehigh() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'classYear', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'classYear', 'createdAt'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 3 && request.resource.data.name.size() <= 80
-        && request.resource.data.phone is string
-        && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 20
         && request.resource.data.classYear in ['Freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate']
         && request.resource.data.createdAt == request.time;
     }
 
-    // ---- Directory: just a name and class year, visible to verified Lehigh students (the pick list).
+    // ---- Directory: a name and class year. You can fetch ONE entry if you already have its id,
+    // but nobody can list or download the whole directory. Name search runs on the server.
     match /directory/{uid} {
-      allow read: if isLehigh();
+      allow get: if isLehigh();
+      allow list: if false;
       allow create: if isLehigh() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'classYear'])
         && request.resource.data.name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
@@ -50,49 +54,90 @@ service cloud.firestore {
         && request.resource.data.signups == resource.data.signups + 1;
     }
 
-    // ---- Current week. Set by the admin in the Firebase console: { id, opensAt, revealAt } (ms since epoch).
+    // ---- Current week. Set by the admin: { id, opensAt, locksAt (optional), revealAt } in ms since epoch.
     match /meta/week {
       allow read: if true;
       allow write: if false;
     }
 
-    // ---- Picks. One per student per week (the doc id enforces it), and locked once made.
-    // You can always read your own pick. After the reveal time you can read someone else's pick
-    // of you ONLY if you also picked them, so a mutual pick is the only thing anyone ever learns.
+    // ---- Picks. One per student per week (the doc id enforces it). You can change it until locksAt.
+    // You can always read your own pick. After the reveal time you can read someone else's pick of you
+    // ONLY if you also picked them (and neither of you blocked the other), so a mutual pick is the only
+    // thing anyone ever learns.
     match /picks/{pickId} {
-      allow create: if isLehigh()
+      allow create, update: if isLehigh()
         && request.resource.data.keys().hasOnly(['week', 'from', 'to'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.to != request.auth.uid
         && request.resource.data.week == week().id
         && pickId == week().id + '_' + request.auth.uid
-        && nowMs() >= week().opensAt && nowMs() < week().revealAt
+        && nowMs() >= week().opensAt && nowMs() < locksAt()
         && exists(/databases/$(database)/documents/directory/$(request.resource.data.to));
       allow get: if isLehigh() && (
         request.auth.uid == resource.data.from
         || (nowMs() >= week().revealAt
             && request.auth.uid == resource.data.to
+            && !isBlocked(resource.data.from, resource.data.to)
+            && !isBlocked(resource.data.to, resource.data.from)
             && get(/databases/$(database)/documents/picks/$(resource.data.week + '_' + request.auth.uid)).data.to == resource.data.from)
       );
     }
 
-    // ---- Number swaps. A swap can only be created between two people who picked each other.
-    // You can read your match's swap only after you have made yours too.
+    // ---- "Keep my pick" carry-over: remembers who you picked last so you can keep them in one tap.
+    match /standing/{uid} {
+      allow read: if isLehigh() && request.auth.uid == uid;
+      allow create, update: if isLehigh() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['to'])
+        && request.resource.data.to is string
+        && request.resource.data.to != uid;
+    }
+
+    // ---- Number swaps. Only between two people who picked each other. Phone is entered at swap time.
     match /swaps/{swapId} {
       allow create: if isLehigh()
-        && request.resource.data.keys().hasOnly(['week', 'from', 'with', 'phone'])
+        && request.resource.data.keys().hasOnly(['week', 'from', 'with', 'phone', 'createdAt'])
         && request.resource.data.from == request.auth.uid
         && request.resource.data.week == week().id
+        && request.resource.data.createdAt == request.time
         && swapId == week().id + '_' + request.auth.uid
         && nowMs() >= week().revealAt
-        && request.resource.data.phone == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.phone
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 20
+        && !isBlocked(request.auth.uid, request.resource.data.with)
+        && !isBlocked(request.resource.data.with, request.auth.uid)
         && get(/databases/$(database)/documents/picks/$(week().id + '_' + request.auth.uid)).data.to == request.resource.data.with
         && get(/databases/$(database)/documents/picks/$(week().id + '_' + request.resource.data.with)).data.to == request.auth.uid;
       allow get: if isLehigh() && (
         request.auth.uid == resource.data.from
         || (request.auth.uid == resource.data.with
+            && !isBlocked(resource.data.from, resource.data.with)
+            && !isBlocked(resource.data.with, resource.data.from)
             && get(/databases/$(database)/documents/swaps/$(resource.data.week + '_' + request.auth.uid)).data.with == resource.data.from)
       );
     }
+
+    // ---- Block / unmatch. Write-only: nobody can read who blocked whom. A block silently ends any match.
+    match /blocks/{blockId} {
+      allow create: if isLehigh()
+        && request.resource.data.keys().hasOnly(['blocker', 'blocked', 'createdAt'])
+        && request.resource.data.blocker == request.auth.uid
+        && request.resource.data.blocked is string
+        && request.resource.data.blocked != request.auth.uid
+        && blockId == request.auth.uid + '_' + request.resource.data.blocked
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // ---- Reports. Write-only; the founder reads them in the console.
+    match /reports/{reportId} {
+      allow create: if isLehigh()
+        && request.resource.data.keys().hasOnly(['reporter', 'target', 'reason', 'createdAt'])
+        && request.resource.data.reporter == request.auth.uid
+        && request.resource.data.target is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 1 && request.resource.data.reason.size() <= 500
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Everything else (authCodes, waiting, emailIndex, limits) is server-only: no match = denied.
   }
 }
