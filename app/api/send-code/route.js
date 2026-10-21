@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { CODE_TTL_MS, LEHIGH, allow, codeEmail, emailId, getAdmin, hashCode, ipOf, json, sendMail } from "../_server.js";
+import { CODE_TTL_MS, LEHIGH, allow, codeEmail, emailId, getAdmin, hashCode, ipOf, json, mailConfigured, sendMail } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -13,7 +13,7 @@ export async function POST(req) {
   let fb;
   try {
     fb = getAdmin();
-    if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) throw new Error("not-configured");
+    if (!mailConfigured()) throw new Error("not-configured");
   } catch {
     return json({ error: "not-configured" }, 503);
   }
