@@ -260,6 +260,8 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.ok(!/Ann|Noter|u22/.test(sent[0].html + sent[0].text), "must not hint at the sender");
   assert.match(sent[0].text, /Unsubscribe: https:\/\/app\.test\/unsubscribe\?e=/);
   assert.ok(sent[0].headers["List-Unsubscribe"]);
+  assert.ok(!sent[0].html.includes("See how it works"), "note should carry no promo button");
+  assert.ok(!sent[0].text.includes("Join:"), "note should carry no join link");
 
   // Another person likes the same target: no second email.
   await crush(b, "Tess", "Target", { email: "target@lehigh.edu", note: true });

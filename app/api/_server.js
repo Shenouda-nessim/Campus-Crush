@@ -170,9 +170,9 @@ export function noteEmail(unsub) {
     `Someone on ${BRAND} connected with you.`,
     "",
     "We can't tell you who, and nobody ever will unless you both pick each other.",
-    `If you're curious, ${BRAND} is a private app for Lehigh students: pick the person you like in secret, and you only find out if they picked you too.`,
+    `${BRAND} is a private, invite-only app for Lehigh students. Nothing is shared unless you both pick each other.`,
     "",
-    `Join: ${appUrl()}`,
+    "If you're curious, ask a friend who's on it for an invite.",
     "",
     `Don't want emails like this? Unsubscribe: ${unsub}`,
   ].join("\n");
@@ -180,8 +180,8 @@ export function noteEmail(unsub) {
     preheader: "A Lehigh student wanted you to know. They'll stay anonymous.",
     label: "A quiet hello",
     title: `Someone on ${BRAND} connected with you`,
-    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. Pick the person you like in secret, and you only find out if they picked you too.`,
-    extra: button(appUrl(), "See how it works"),
+    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private, invite-only app for Lehigh students. If you&rsquo;re curious, ask a friend who&rsquo;s on it for an invite.`,
+    extra: "",
     footer: `You&rsquo;ll only get this once. <a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this.`,
   });
   return { subject: `Someone on ${BRAND} connected with you`, html, text };
