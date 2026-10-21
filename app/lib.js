@@ -2,26 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { logOut } from "./firebase";
-
-// Fake "AI" date plans (swap for a real LLM call later).
-export const DATE_PLANS = {
-  food: {
-    title: "Taco crawl + dessert on South Side",
-    steps: ["6:00 PM: Tacos at a cozy spot on Third Street (about 10 min from campus)", "7:15 PM: Walk across the Hill-to-Hill Bridge for the skyline view", "8:00 PM: Split a dessert at a local bakery"],
-  },
-  fun: {
-    title: "Arcade + mini-golf night",
-    steps: ["6:30 PM: Arcade showdown, loser buys the snacks", "7:30 PM: Mini-golf (trash talk encouraged)", "8:30 PM: Hot chocolate and a debrief of who really won"],
-  },
-  chill: {
-    title: "Coffee + campus sunset walk",
-    steps: ["4:30 PM: Coffee on Main Street, low pressure and easy to extend", "5:30 PM: Sunset walk up the Rathbone hill", "6:15 PM: Grab a slice and see where the night goes"],
-  },
-  outdoors: {
-    title: "Sunset hike at the Monocacy Nature Center",
-    steps: ["4:00 PM: Pack snacks and a thermos of something warm", "4:30 PM: Easy loop trail, great photo spots", "6:00 PM: Hot cider afterwards and share your favorite trail songs"],
-  },
-};
+import { BRAND } from "./brand";
 
 // Tiny localStorage-backed state hook. `ready` is false until the client has read storage.
 export function useStored(key, initial) {
@@ -56,11 +37,11 @@ export function Shell({ children, size = "narrow" }) {
 
 export function Logo({ className = "" }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-bold tracking-[0.18em] text-rose-950 ${className}`}>
-      <svg viewBox="0 0 24 24" className="h-[0.9em] w-[0.9em] text-pink-500" fill="currentColor" aria-hidden="true">
+    <span className={`inline-flex items-center gap-2 font-bold uppercase tracking-[0.12em] text-rose-950 ${className}`}>
+      <svg viewBox="0 0 24 24" className="h-[0.9em] w-[0.9em] shrink-0 text-pink-500" fill="currentColor" aria-hidden="true">
         <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" />
       </svg>
-      LUMATCH
+      {BRAND}
     </span>
   );
 }
@@ -69,9 +50,9 @@ export function Header() {
   const router = useRouter();
   const out = async () => { await logOut(); router.replace("/"); };
   return (
-    <header className="mb-5 flex items-center justify-between">
-      <Logo className="text-2xl" />
-      <button onClick={out} className="rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white">
+    <header className="mb-5 flex items-center justify-between gap-2">
+      <Logo className="text-lg sm:text-xl" />
+      <button onClick={out} className="shrink-0 rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white">
         Sign out
       </button>
     </header>
@@ -81,18 +62,24 @@ export function Header() {
 export const card = "rounded-2xl bg-white p-5 border border-rose-200 shadow-sm";
 export const btn =
   "rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-2.5 font-semibold text-white transition hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:hover:scale-100";
+export const ghost = "w-full rounded-xl border border-rose-300 bg-white py-2.5 text-sm font-semibold text-rose-800 hover:bg-pink-50";
+export const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
-// Real sign-up count, shown only once it is big enough to be encouraging.
-export const SHOW_COUNT_AT = 20;
-export function JoinStat({ count, className = "", early = "Join the first Lehigh students on LUMATCH" }) {
-  const show = (count ?? 0) >= SHOW_COUNT_AT;
+// Real numbers only, and only once they are big enough to be encouraging.
+export function JoinStat({ stats, className = "", early = `Be one of the first Lehigh students on ${BRAND}` }) {
+  const week = stats?.thisWeek || 0;
+  const total = stats?.total || 0;
+  const text =
+    week >= 5 ? <><b className="text-rose-600">{week}</b> Lehigh students joined this week</>
+    : total >= 20 ? <><b className="text-rose-600">{total}</b> Lehigh students have joined</>
+    : early;
   return (
     <p className={`flex items-center gap-2 text-sm text-stone-600 ${className}`}>
       <span className="relative flex h-2 w-2 shrink-0">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
         <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
       </span>
-      <span>{show ? <><b className="text-rose-600">{count}</b> Lehigh students have joined LUMATCH</> : early}</span>
+      <span>{text}</span>
     </p>
   );
 }

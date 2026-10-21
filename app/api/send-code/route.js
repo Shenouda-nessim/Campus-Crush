@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
-import { CODE_TTL_MS, LEHIGH, codeEmail, emailId, getAdmin, hashCode, json, sendMail } from "../_server.js";
-import { allow, ipOf } from "../_student.js";
+import { CODE_TTL_MS, LEHIGH, allow, codeEmail, emailId, getAdmin, hashCode, ipOf, json, sendMail } from "../_server.js";
 
 export const runtime = "nodejs";
 

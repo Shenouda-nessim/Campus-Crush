@@ -1,14 +1,9 @@
-import { json } from "../_server.js";
-import { emailHmac, requireStudent } from "../_student.js";
+import { FieldValue } from "firebase-admin/firestore";
+import { emailHmac, json, requireStudent } from "../_server.js";
+import { purge } from "../_crush.js";
+import { weekKey } from "../../schedule.js";
 
 export const runtime = "nodejs";
-
-async function deleteAll(db, query) {
-  const snap = await query.get();
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  if (!snap.empty) await batch.commit();
-}
 
 // Permanently deletes the signed-in student's account and everything tied to it.
 export async function POST(req) {
@@ -17,20 +12,22 @@ export async function POST(req) {
   const { db, auth } = me.fb;
   const { uid } = me;
 
-  await deleteAll(db, db.collection("picks").where("from", "==", uid));
-  await deleteAll(db, db.collection("swaps").where("from", "==", uid));
-  await deleteAll(db, db.collection("blocks").where("blocker", "==", uid));
+  const user = await db.collection("users").doc(uid).get();
+  await purge(db.collection("matches").where("members", "array-contains", uid));
+  await purge(db.collection("blocks").where("blocker", "==", uid));
+  await purge(db.collection("invites").where("by", "==", uid).where("used", "==", false));
+  // Anyone whose saved crush pointed at this account is simply left waiting again.
+  const pointing = await db.collection("crushes").where("toUid", "==", uid).get();
+  for (const d of pointing.docs) await d.ref.update({ toUid: null });
   for (const [col, id] of [
-    ["standing", uid], ["waiting", uid], ["limits", `search_${uid}`], ["limits", `waiting_${uid}`],
-    ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
+    ["crushes", uid], ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
+    ["limits", `crush_${uid}`], ["limits", `note_week_${uid}`], ["limits", `note_total_${uid}`],
   ]) {
     await db.collection(col).doc(id).delete();
   }
-  await db.runTransaction(async (tx) => {
-    const ref = db.collection("meta").doc("stats");
-    const s = await tx.get(ref);
-    if (s.exists) tx.update(ref, { signups: Math.max(0, (s.data().signups || 1) - 1) });
-  });
+  if (user.exists) {
+    await db.collection("meta").doc("stats").set({ signups: FieldValue.increment(-1) }, { merge: true });
+  }
   await auth.deleteUser(uid).catch(() => {});
-  return json({ ok: true });
+  return json({ ok: true, weekKey: weekKey() });
 }

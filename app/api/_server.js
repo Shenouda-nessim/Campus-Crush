@@ -1,11 +1,17 @@
+import crypto from "node:crypto";
+import nodemailer from "nodemailer";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import crypto from "node:crypto";
+import { BRAND } from "../brand.js";
 
 export const LEHIGH = /^[^\s@]+@lehigh\.edu$/i;
 export const CODE_TTL_MS = 10 * 60 * 1000;
 export const MAX_ATTEMPTS = 5;
+
+// Current time. In tests the clock can be moved with TEST_CLOCK_OFFSET (ignored in production).
+export const nowMs = () =>
+  Date.now() + (process.env.NODE_ENV === "production" ? 0 : Number(process.env.TEST_CLOCK_OFFSET || 0));
 
 // Server-side Firebase. On Vercel this uses the service account JSON in FIREBASE_SERVICE_ACCOUNT.
 // Locally (emulators) it only needs the project id.
@@ -24,67 +30,175 @@ export function getAdmin() {
   return { db: getFirestore(app), auth: getAuth(app) };
 }
 
-export const emailId = (email) => crypto.createHash("sha256").update(email).digest("hex");
-
-// The code is never stored, only a salted hash of it.
-export const hashCode = (email, code) =>
-  crypto
-    .createHash("sha256")
-    .update(`${email}:${code}:${process.env.CODE_PEPPER || process.env.FIREBASE_SERVICE_ACCOUNT || "dev-pepper"}`)
-    .digest("hex");
-
 export const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-// ---------- The email ----------
-export function codeEmail(code) {
-  const spaced = code.split("").join(" ");
-  const text = [
-    `Your LUMATCH code is ${code}`,
-    "",
-    "Enter it in LUMATCH to confirm you're a Lehigh student. It expires in 10 minutes.",
-    "",
-    "If you didn't ask for this, you can ignore this email. Nobody can sign in without the code.",
-    "",
-    "LUMATCH",
-  ].join("\n");
+// ---------- Hashing: we store scrambled values, never the originals ----------
+const pepper = () => process.env.CODE_PEPPER || process.env.FIREBASE_SERVICE_ACCOUNT || "dev-pepper";
+export const emailId = (email) => crypto.createHash("sha256").update(email).digest("hex");
+export const hashCode = (email, code) => crypto.createHash("sha256").update(`${email}:${code}:${pepper()}`).digest("hex");
+export const scramble = (label, value) =>
+  crypto.createHmac("sha256", pepper()).update(`${label}:${String(value).trim().toLowerCase()}`).digest("hex");
+export const emailHmac = (email) => scramble("email", email);
+export const nameHmac = (nameKey) => scramble("name", nameKey);
 
-  const html = `<!doctype html>
-<html lang="en">
-<body style="margin:0;padding:0;background:#f5f1ef;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your LUMATCH code is ${code}. It expires in 10 minutes.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f1ef;padding:32px 16px;">
-    <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-        <tr><td align="center" style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:700;letter-spacing:4px;color:#1c1917;">
-          <span style="color:#be123c;">&hearts;</span>&nbsp;LUMATCH
-        </td></tr>
-        <tr><td style="background:#ffffff;border:1px solid #e7e0dd;border-radius:16px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
-          <p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#be123c;font-weight:700;">Your sign-in code</p>
-          <p style="margin:0 0 20px;font-size:16px;line-height:24px;color:#44403c;">Enter this code in LUMATCH to confirm you&rsquo;re a Lehigh student.</p>
-          <div style="background:#f5f1ef;border-radius:12px;padding:20px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;">${spaced}</div>
-          <p style="margin:20px 0 0;font-size:14px;line-height:22px;color:#78716c;">This code expires in 10 minutes. Select it and copy, then paste it into the app.</p>
-        </td></tr>
-        <tr><td align="center" style="padding-top:20px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#a8a29e;">
-          Didn&rsquo;t ask for this? You can ignore this email. Nobody can sign in without the code.<br>
-          Pick someone. If they picked you too, it&rsquo;s a match.
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`;
-  return { subject: `${code} is your LUMATCH code`, html, text };
+// ---------- Who is asking ----------
+// Verifies the caller's Firebase ID token. Returns { uid, email, fb } or throws a Response.
+export async function requireStudent(req) {
+  const header = req.headers.get("authorization") || "";
+  const idToken = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!idToken) throw json({ error: "signed-out" }, 401);
+  let fb;
+  try { fb = getAdmin(); } catch { throw json({ error: "not-configured" }, 503); }
+  try {
+    const t = await fb.auth.verifyIdToken(idToken);
+    if (!t.email_verified || !LEHIGH.test(t.email || "")) throw new Error("not-lehigh");
+    return { uid: t.uid, email: t.email.toLowerCase(), fb };
+  } catch {
+    throw json({ error: "signed-out" }, 401);
+  }
 }
 
-export async function sendMail({ to, subject, html, text }) {
+// Counts an action against a per-key limit. Returns false once the limit is used up.
+export async function allow(db, key, { max, windowMs }) {
+  const ref = db.collection("limits").doc(key);
+  const now = nowMs();
+  return db.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    const d = s.exists ? s.data() : null;
+    const fresh = !d || now - d.start > windowMs;
+    const count = fresh ? 0 : d.count;
+    if (count >= max) return false;
+    tx.set(ref, { start: fresh ? now : d.start, count: count + 1 });
+    return true;
+  });
+}
+
+export const ipOf = (req) => (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
+
+// ---------- Links and unsubscribe ----------
+export const appUrl = () => (process.env.APP_URL || "https://lumatch.vercel.app").replace(/\/$/, "");
+const b64 = (s) => Buffer.from(s).toString("base64url");
+export const fromB64 = (s) => Buffer.from(s, "base64url").toString();
+export const unsubSig = (email) => scramble("unsub", email).slice(0, 32);
+export const unsubUrl = (email) => `${appUrl()}/unsubscribe?e=${b64(email)}&s=${unsubSig(email)}`;
+
+// ---------- Sending email ----------
+// Free option: a dedicated Gmail account (SMTP_USER + SMTP_PASS = an app password).
+// Better long-term: your own domain with Resend (RESEND_API_KEY + MAIL_FROM).
+export async function sendMail({ to, subject, html, text, headers }) {
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.gmail.com", port: 465, secure: true,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+    await transport.sendMail({ from: `"${BRAND}" <${process.env.SMTP_USER}>`, to, subject, html, text, headers });
+    return;
+  }
   const key = process.env.RESEND_API_KEY;
   const from = process.env.MAIL_FROM;
   if (!key || !from) throw new Error("not-configured");
   const res = await fetch(process.env.RESEND_API_URL || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html, text }),
+    body: JSON.stringify({ from, to: [to], subject, html, text, headers }),
   });
   if (!res.ok) throw new Error(`mail-failed:${res.status}`);
 }
+
+export const mailConfigured = () =>
+  !!((process.env.SMTP_USER && process.env.SMTP_PASS) || (process.env.RESEND_API_KEY && process.env.MAIL_FROM));
+
+// ---------- The emails ----------
+function frame({ preheader, label, title, body, extra = "", footer }) {
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#f5f1ef;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${preheader}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f1ef;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
+        <tr><td align="center" style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;color:#1c1917;">
+          <span style="color:#be123c;">&hearts;</span>&nbsp;${BRAND.toUpperCase()}
+        </td></tr>
+        <tr><td style="background:#ffffff;border:1px solid #e7e0dd;border-radius:16px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
+          <p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#be123c;font-weight:700;">${label}</p>
+          <p style="margin:0 0 20px;font-size:20px;line-height:28px;font-weight:700;color:#1c1917;">${title}</p>
+          <p style="margin:0;font-size:16px;line-height:24px;color:#44403c;">${body}</p>
+          ${extra}
+        </td></tr>
+        <tr><td align="center" style="padding-top:20px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#a8a29e;">${footer}</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+const button = (url, label) =>
+  `<p style="margin:24px 0 0;"><a href="${url}" style="display:inline-block;background:#be123c;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 22px;border-radius:10px;">${label}</a></p>`;
+
+export function codeEmail(code) {
+  const spaced = code.split("").join(" ");
+  const text = [
+    `Your ${BRAND} code is ${code}`,
+    "",
+    "Enter it to confirm you're a Lehigh student. It expires in 10 minutes.",
+    "",
+    "If you didn't ask for this, you can ignore this email. Nobody can sign in without the code.",
+  ].join("\n");
+  const html = frame({
+    preheader: `Your ${BRAND} code is ${code}. It expires in 10 minutes.`,
+    label: "Your sign-in code",
+    title: "Enter this code to continue",
+    body: `Enter this code in ${BRAND} to confirm you&rsquo;re a Lehigh student.`,
+    extra: `<div style="margin-top:20px;background:#f5f1ef;border-radius:12px;padding:20px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;">${spaced}</div>
+      <p style="margin:20px 0 0;font-size:14px;line-height:22px;color:#78716c;">This code expires in 10 minutes. Select it and copy, then paste it into the app.</p>`,
+    footer: "Didn&rsquo;t ask for this? You can ignore this email. Nobody can sign in without the code.",
+  });
+  return { subject: `${code} is your ${BRAND} code`, html, text };
+}
+
+// The anonymous note. It never names or hints at who sent it.
+export function noteEmail(unsub) {
+  const text = [
+    `Someone on ${BRAND} connected with you.`,
+    "",
+    "We can't tell you who, and nobody ever will unless you both pick each other.",
+    `If you're curious, ${BRAND} is a private app for Lehigh students: pick the person you like in secret, and you only find out if they picked you too.`,
+    "",
+    `Join: ${appUrl()}`,
+    "",
+    `Don't want emails like this? Unsubscribe: ${unsub}`,
+  ].join("\n");
+  const html = frame({
+    preheader: "A Lehigh student wanted you to know. They'll stay anonymous.",
+    label: "A quiet hello",
+    title: `Someone on ${BRAND} connected with you`,
+    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. Pick the person you like in secret, and you only find out if they picked you too.`,
+    extra: button(appUrl(), "See how it works"),
+    footer: `You&rsquo;ll only get this once. <a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this.`,
+  });
+  return { subject: `Someone on ${BRAND} connected with you`, html, text };
+}
+
+export function revealEmail(unsub) {
+  const text = [
+    "Your reveal is ready.",
+    "",
+    `Open ${BRAND} to find out if it's mutual: ${appUrl()}/pick`,
+    "",
+    `Unsubscribe from these emails: ${unsub}`,
+  ].join("\n");
+  const html = frame({
+    preheader: "Open the app to find out if it's mutual.",
+    label: "Friday reveal",
+    title: "Your reveal is ready",
+    body: "Open the app to find out if it&rsquo;s mutual. Nobody else sees your result.",
+    extra: button(`${appUrl()}/pick`, "Open my reveal"),
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from reveal emails.`,
+  });
+  return { subject: "Your reveal is ready", html, text };
+}
+
+export const unsubHeaders = (unsub) => ({ "List-Unsubscribe": `<${unsub}>` });

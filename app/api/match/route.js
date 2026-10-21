@@ -1,0 +1,33 @@
+import { json, nowMs, requireStudent } from "../_server.js";
+import { activeMatch, blockUser, swapState } from "../_crush.js";
+
+export const runtime = "nodejs";
+
+// Your current match: who, how long is left, number swap, and block/report.
+export async function POST(req) {
+  let me;
+  try { me = await requireStudent(req); } catch (r) { return r; }
+  const { db } = me.fb;
+  let body = {};
+  try { body = await req.json(); } catch {}
+
+  const match = await activeMatch(db, me.uid, nowMs());
+  if (!match) return json({ match: null });
+
+  if (body.action === "block") {
+    await blockUser(db, me.uid, match.other);
+    return json({ ok: true, match: null });
+  }
+  if (body.action === "report") {
+    const reason = String(body.reason || "").trim().slice(0, 500);
+    if (!reason) return json({ error: "reason-needed" }, 400);
+    await db.collection("reports").add({ reporter: me.uid, target: match.other, reason, createdAt: nowMs() });
+    return json({ ok: true });
+  }
+
+  const swap = await swapState(db, match, me.uid, { agree: body.action === "swap" });
+  return json({
+    match: { partnerName: match.data.names[match.other] || "Your match", expiresAt: match.data.expiresAt, createdAt: match.data.createdAt },
+    swap,
+  });
+}

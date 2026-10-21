@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Logo, card, btn } from "../lib";
 import { clearPending, completeLink, hasProfile, isLehighEmail, isLink, logOut, readPending } from "../firebase";
+import { BRAND } from "../brand";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
@@ -22,7 +23,7 @@ export default function Verify() {
       const cred = await completeLink(addr);
       if (!isLehighEmail(cred.user.email || "")) {
         await logOut();
-        setError("LUMATCH is only for @lehigh.edu emails.");
+        setError(`${BRAND} is only for @lehigh.edu emails.`);
         return setStep("invalid");
       }
       clearPending();

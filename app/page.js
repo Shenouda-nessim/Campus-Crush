@@ -2,23 +2,32 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JoinStat, Shell, Logo, card, btn } from "./lib";
+import { JoinStat, Shell, Logo, card, btn, field } from "./lib";
+import { BRAND } from "./brand";
 import {
-  USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth, useSignupCount,
+  USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth, useStats,
 } from "./firebase";
-
-const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
 export default function Home() {
   const router = useRouter();
   const { user, ready } = useAuth();
-  const count = useSignupCount();
+  const stats = useStats();
   const [mode, setMode] = useState("email"); // email | code | sent
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [hasInvite, setHasInvite] = useState(false);
+
+  // An invite link (?invite=CODE) is remembered until the student finishes joining.
+  useEffect(() => {
+    try {
+      const c = new URLSearchParams(window.location.search).get("invite");
+      if (c) sessionStorage.setItem("cc_invite", c);
+      setHasInvite(!!sessionStorage.getItem("cc_invite"));
+    } catch {}
+  }, []);
 
   // Already signed in (this device remembers you): go straight in.
   useEffect(() => {
@@ -87,7 +96,7 @@ export default function Home() {
       <div className="flex min-h-[85vh] flex-col justify-center lg:grid lg:min-h-[80vh] lg:grid-cols-2 lg:items-center lg:gap-16">
         <div>
           <div className="mb-8 text-center lg:text-left">
-            <div className="text-2xl lg:text-3xl"><Logo /></div>
+            <div className="text-xl lg:text-2xl"><Logo /></div>
             <h1 className="mt-6 text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">
               Like someone on campus but scared to say it?
             </h1>
@@ -95,7 +104,7 @@ export default function Home() {
               Pick them in secret. If they picked you too, it&apos;s a match. If not, they&apos;ll never know.
             </p>
           </div>
-          <JoinStat count={count} className="mb-5 justify-center lg:justify-start" />
+          <JoinStat stats={stats} className="mb-5 justify-center lg:justify-start" />
           <ul className="mt-8 hidden space-y-4 text-stone-600 lg:block">
             {[
               ["Maybe they like you too", "You'll never know unless someone says something. Now neither of you has to."],
@@ -139,17 +148,18 @@ export default function Home() {
             <form onSubmit={submit} className={`${card} space-y-3`}>
               <h2 className="text-lg font-bold">Continue with your Lehigh email</h2>
               <p className="text-sm text-stone-600">New here or coming back, it&apos;s the same step. We&apos;ll email you a {USE_CODES ? "6-digit code" : "sign-in link"}.</p>
+              {hasInvite && <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">Your invite is saved. Continue below to join.</p>}
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" autoComplete="email" className={field} />
               {error && <p className="text-sm text-red-600">{error}</p>}
               <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : USE_CODES ? "Email me a code" : "Email me a sign-in link"}</button>
-              <p className="text-center text-xs text-stone-400">Lehigh students only. 18+.</p>
+              <p className="text-center text-xs text-stone-400">Invite only for now. Lehigh students, 18+.</p>
             </form>
           )}
 
           <p className="mt-5 text-center text-xs text-stone-500">
             <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
           </p>
-          <p className="mt-2 text-center text-[11px] text-stone-400">LUMATCH is an independent student project, not affiliated with Lehigh University.</p>
+          <p className="mt-2 text-center text-[11px] text-stone-400">{BRAND} is an independent student project, not affiliated with Lehigh University.</p>
         </div>
       </div>
     </Shell>

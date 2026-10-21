@@ -1,35 +1,28 @@
-import { getAdmin, json } from "../_server.js";
-import { currentWeek } from "../_student.js";
+import { getAdmin, json, nowMs } from "../_server.js";
+import { expireMatch, purge } from "../_crush.js";
 
 export const runtime = "nodejs";
 
-async function purge(query) {
-  let total = 0;
-  for (;;) {
-    const snap = await query.limit(400).get();
-    if (snap.empty) return total;
-    const batch = snap.docs[0].ref.firestore.batch();
-    snap.docs.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
-    total += snap.size;
-    if (snap.size < 400) return total;
-  }
-}
-
 // Daily housekeeping (Vercel Cron). Keeps stored data to what is still needed:
-// picks from earlier weeks, swaps older than 4 days, and expired waiting picks / login codes.
+// matches past their 48 hours (and the crushes behind them), expired login codes, and
+// leftovers from earlier versions of the app.
 export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return json({ error: "forbidden" }, 403);
   let fb;
   try { fb = getAdmin(); } catch { return json({ error: "not-configured" }, 503); }
   const { db } = fb;
-  const now = Date.now();
-  const week = await currentWeek(db);
+  const now = nowMs();
   const out = {};
-  if (week) out.oldPicks = await purge(db.collection("picks").where("week", "!=", week.id));
-  out.oldSwaps = await purge(db.collection("swaps").where("createdAt", "<", new Date(now - 4 * 24 * 3600 * 1000)));
-  out.expiredWaiting = await purge(db.collection("waiting").where("expiresAt", "<", now));
+
+  const expired = await db.collection("matches").where("expiresAt", "<=", now).get();
+  for (const d of expired.docs) await expireMatch(db, d);
+  out.expiredMatches = expired.size;
+
   out.expiredCodes = await purge(db.collection("authCodes").where("expiresAt", "<", now));
+  out.oldSearchLimits = await purge(db.collection("limits").where("start", "<", now - 100 * 24 * 3600 * 1000));
+  // Collections from earlier designs of the app.
+  out.legacy = 0;
+  for (const c of ["picks", "swaps", "waiting", "standing"]) out.legacy += await purge(db.collection(c));
   return json(out);
 }

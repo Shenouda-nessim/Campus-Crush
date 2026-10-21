@@ -1,7 +1,8 @@
 import "./globals.css";
+import { BRAND } from "./brand";
 
 export const metadata = {
-  title: "LUMATCH",
+  title: BRAND,
   description: "Like someone on campus but scared to say it? Pick them in secret. If they picked you too, it's a match. If not, they'll never know.",
 };
 
