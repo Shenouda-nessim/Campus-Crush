@@ -101,25 +101,48 @@ function PushCard() {
 function Invites() {
   const [codes, setCodes] = useState(null);
   const [copied, setCopied] = useState("");
+  const canShare = typeof navigator !== "undefined" && !!navigator.share;
   useEffect(() => { getInvites().then((r) => setCodes(r.codes)).catch(() => setCodes([])); }, []);
   if (!codes || codes.length === 0) return null;
-  const copy = async (code) => {
-    try { await navigator.clipboard.writeText(`${window.location.origin}/?invite=${code}`); setCopied(code); } catch {}
+
+  const link = (code) => `${window.location.origin}/?invite=${code}`;
+  const message = (code) => `I'm on ${BRAND}. It's private and invite only for Lehigh students. Here's my invite: ${link(code)}`;
+
+  // Opens the phone's share sheet (Messages, WhatsApp, Instagram...) with the invite ready to send.
+  const share = async (code) => {
+    try { await navigator.share({ title: BRAND, text: message(code) }); } catch {}
   };
+  // Copy as many times as you like; the "Copied" label resets after a moment.
+  const copy = async (code) => {
+    try {
+      await navigator.clipboard.writeText(message(code));
+      setCopied(code);
+      setTimeout(() => setCopied((c) => (c === code ? "" : c)), 2000);
+    } catch {}
+  };
+  const open = codes.filter((c) => !c.used);
+
   return (
     <section className={card}>
       <h2 className="font-bold">Invite friends</h2>
-      <p className="mb-3 text-sm text-stone-600">{BRAND} is invite only. Each code works once. The more people you know are on it, the better your odds.</p>
-      <ul className="space-y-2">
+      <p className="mt-1 text-sm text-stone-600">{BRAND} is invite only. Send a friend one of your codes. When they sign up with it, it's used up, and you can see which are still open. The more people you know are on it, the better your odds.</p>
+      {open.length > 0 && canShare && (
+        <button onClick={() => share(open[0].code)} className={`${btn} mt-3 w-full`}>Invite a friend</button>
+      )}
+      <ul className="mt-3 space-y-2">
         {codes.map((c) => (
-          <li key={c.code} className="flex items-center justify-between rounded-xl bg-rose-50 px-3 py-2">
+          <li key={c.code} className="flex items-center justify-between gap-2 rounded-xl bg-rose-50 px-3 py-2">
             <span className={`font-mono text-sm tracking-widest ${c.used ? "text-stone-400 line-through" : "text-rose-950"}`}>{c.code}</span>
             {c.used ? <span className="text-xs text-stone-400">used</span> : (
-              <button onClick={() => copy(c.code)} className="text-xs font-semibold text-rose-600 underline">{copied === c.code ? "Link copied" : "Copy invite link"}</button>
+              <span className="flex items-center gap-3 text-xs font-semibold text-rose-600">
+                {canShare && <button onClick={() => share(c.code)} className="underline">Share</button>}
+                <button onClick={() => copy(c.code)} className="underline">{copied === c.code ? "Copied ✓" : "Copy"}</button>
+              </span>
             )}
           </li>
         ))}
       </ul>
+      <p className="mt-3 text-xs text-stone-400">Your friend taps the link, signs up with their Lehigh email, and the code fills in by itself.</p>
     </section>
   );
 }

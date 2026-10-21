@@ -145,7 +145,6 @@ const button = (url, label) =>
   `<p style="margin:24px 0 0;"><a href="${url}" style="display:inline-block;background:#be123c;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 22px;border-radius:10px;">${label}</a></p>`;
 
 export function codeEmail(code) {
-  const spaced = code.split("").join(" ");
   const text = [
     `Your ${BRAND} code is ${code}`,
     "",
@@ -158,7 +157,7 @@ export function codeEmail(code) {
     label: "Your sign-in code",
     title: "Enter this code to continue",
     body: `Enter this code in ${BRAND} to confirm you&rsquo;re a Lehigh student.`,
-    extra: `<div style="margin-top:20px;background:#f5f1ef;border-radius:12px;padding:20px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;">${spaced}</div>
+    extra: `<div style="margin-top:20px;background:#f5f1ef;border-radius:12px;padding:20px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;-webkit-user-select:all;user-select:all;">${code}</div>
       <p style="margin:20px 0 0;font-size:14px;line-height:22px;color:#78716c;">This code expires in 10 minutes. Select it and copy, then paste it into the app.</p>`,
     footer: "Didn&rsquo;t ask for this? You can ignore this email. Nobody can sign in without the code.",
   });

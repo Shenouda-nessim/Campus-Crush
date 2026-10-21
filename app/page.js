@@ -100,7 +100,7 @@ export default function Home() {
   // New or returning is decided only AFTER the code is checked, so the app never reveals whether an
   // email already has an account before it has been proven to be yours.
   const verify = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (code.replace(/\D/g, "").length !== 6) return setError("Enter the 6-digit code from your email.");
     setError("");
     setBusy(true);
@@ -121,6 +121,12 @@ export default function Home() {
     setBusy(false);
   };
 
+  // As soon as all 6 digits are in (typed or pasted), sign in. Less tapping.
+  useEffect(() => {
+    if (mode === "code" && code.length === 6 && !busy && !finishing) verify();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, mode]);
+
   const resend = async () => {
     setError("");
     try { await requestCode(email); setError("A new code is on its way."); }
@@ -135,7 +141,7 @@ export default function Home() {
           <p className="text-sm text-stone-600">We emailed a 6-digit code to <b>{email.trim().toLowerCase()}</b>. Paste it here to confirm you&apos;re a Lehigh student.</p>
           <input
             value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="123456"
+            inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="123456"
             className={`${field} text-center text-3xl font-bold tracking-[0.4em]`}
           />
           {error && <p className={`text-sm ${error.startsWith("A new code") ? "text-emerald-700" : "text-red-600"}`}>{error}</p>}
