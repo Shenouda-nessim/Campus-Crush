@@ -100,7 +100,7 @@ function PushCard() {
 
 // The message friends receive. Written to get a yes: it sounds like a friend, answers the biggest worry
 // (is this embarrassing / can people see me?) right away, and ends with one clear thing to do.
-const INVITE_TEXT = `You got in. 🔑 It’s invite-only and just for Lehigh students, and I saved you a spot. Join with my link:`;
+const INVITE_TEXT = `Invite only. Join:`;
 
 function Invites() {
   const [inv, setInv] = useState(null);
