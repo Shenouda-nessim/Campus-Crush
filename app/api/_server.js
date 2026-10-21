@@ -84,15 +84,18 @@ export const unsubSig = (email) => scramble("unsub", email).slice(0, 32);
 export const unsubUrl = (email) => `${appUrl()}/unsubscribe?e=${b64(email)}&s=${unsubSig(email)}`;
 
 // ---------- Sending email ----------
+// Google shows app passwords with spaces, and pasting can add a stray line break. Strip all whitespace.
+const smtpCreds = () => ({ user: (process.env.SMTP_USER || "").trim(), pass: (process.env.SMTP_PASS || "").replace(/\s+/g, "") });
 // Free option: a dedicated Gmail account (SMTP_USER + SMTP_PASS = an app password).
 // Better long-term: your own domain with Resend (RESEND_API_KEY + MAIL_FROM).
 export async function sendMail({ to, subject, html, text, headers }) {
-  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+  const { user, pass } = smtpCreds();
+  if (user && pass) {
     const transport = nodemailer.createTransport({
       host: process.env.SMTP_HOST || "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      auth: { user, pass },
     });
-    await transport.sendMail({ from: `"${BRAND}" <${process.env.SMTP_USER}>`, to, subject, html, text, headers });
+    await transport.sendMail({ from: `"${BRAND}" <${user}>`, to, subject, html, text, headers });
     return;
   }
   const key = process.env.RESEND_API_KEY;
@@ -106,8 +109,10 @@ export async function sendMail({ to, subject, html, text, headers }) {
   if (!res.ok) throw new Error(`mail-failed:${res.status}`);
 }
 
-export const mailConfigured = () =>
-  !!((process.env.SMTP_USER && process.env.SMTP_PASS) || (process.env.RESEND_API_KEY && process.env.MAIL_FROM));
+export const mailConfigured = () => {
+  const { user, pass } = smtpCreds();
+  return !!((user && pass) || (process.env.RESEND_API_KEY && process.env.MAIL_FROM));
+};
 
 // ---------- The emails ----------
 function frame({ preheader, label, title, body, extra = "", footer }) {
