@@ -79,10 +79,13 @@ test("every endpoint needs a signed-in Lehigh student", async () => {
   assert.equal((await call("notify", "GET", null, null)).status, 403);
 });
 
-test("joining: invite only, one use each, founder skips, good name and phone required", async () => {
+test("joining: invite only, one personal link for many friends (capped), founder skips, good name and phone required", async () => {
   const f = await member("u0", "Fay Founder");
-  const invites = (await call("invites", "POST", f.token, {})).body.codes;
-  assert.equal(invites.length, 10); // founders get 10
+  const inv = (await call("invites", "POST", f.token, {})).body;
+  assert.equal(inv.max, 500);                    // founders get a bigger allowance
+  assert.equal(inv.uses, 0);
+  const invites = [{ code: inv.code }];
+  assert.equal((await call("invites", "POST", f.token, {})).body.code, inv.code); // always the same personal code
 
   const guest = await signedIn("guest1");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "6105550100" })).body.error, "invite-required");
@@ -91,11 +94,22 @@ test("joining: invite only, one use each, founder skips, good name and phone req
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "123", invite: invites[0].code })).body.error, "bad-phone");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "(610) 555-0100", invite: invites[0].code })).status, 200);
 
-  // The code is spent; a second person can't reuse it.
+  // The personal code works for MANY friends, and counts each one.
   const guest2 = await signedIn("guest2");
-  assert.equal((await call("join", "POST", guest2.token, { name: "Gia Guest", phone: "6105550100", invite: invites[0].code })).body.error, "invite-invalid");
-  // The new member got their own 3 invites, can be listed, and is searchable internally.
-  assert.equal((await call("invites", "POST", guest.token, {})).body.codes.length, 3);
+  assert.equal((await call("join", "POST", guest2.token, { name: "Gia Guest", phone: "6105550100", invite: invites[0].code })).status, 200);
+  assert.equal((await call("invites", "POST", f.token, {})).body.uses, 2);
+  // An old single-use code still works exactly once.
+  await db.collection("invites").doc("LEGACY01").set({ by: f.uid, used: false });
+  const g3 = await signedIn("guest3"), g4 = await signedIn("guest4");
+  assert.equal((await call("join", "POST", g3.token, { name: "Gil Guest", phone: "6105550100", invite: "LEGACY01" })).status, 200);
+  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "LEGACY01" })).body.error, "invite-invalid");
+  // A code past its cap stops working.
+  await db.collection("invites").doc("CAPPED01").set({ by: f.uid, multi: true, uses: 1, max: 1 });
+  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "CAPPED01" })).body.error, "invite-invalid");
+  // Each new member gets their own personal code (50 friends), and is searchable internally.
+  const mine = (await call("invites", "POST", guest.token, {})).body;
+  assert.equal(mine.max, 50);
+  assert.notEqual(mine.code, inv.code);
   const dir = (await db.collection("directory").doc(guest.uid).get()).data();
   assert.equal(dir.nameKey, "gus guest");
   assert.ok((await db.collection("emailIndex").get()).size > 0);
@@ -176,7 +190,7 @@ test("a saved crush on someone who joins later finds them, silently", async () =
   assert.equal((await crushDoc(x.uid)).toUid, null);                      // nobody to point at yet
 
   const f = await member("u11", "Finn Founder");
-  const code = (await call("invites", "POST", f.token, {})).body.codes[0].code;
+  const code = (await call("invites", "POST", f.token, {})).body.code;
   const nb = await signedIn("newbie");
   assert.equal((await call("join", "POST", nb.token, { name: "Newbie Joiner", phone: "6105550111", invite: code })).status, 200);
   assert.equal((await crushDoc(x.uid)).toUid, nb.uid);                    // linked quietly, nothing was sent

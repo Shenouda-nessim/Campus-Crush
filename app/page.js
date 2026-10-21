@@ -31,6 +31,7 @@ const secrets = [
 ];
 
 const faqs = [
+  ["How will I know if my crush is on it?", `You won't, and that's the point. Nobody can see who's on ${BRAND}, so there's no way to check. You just type their name and email. If they've picked you too, you both find out on Friday. If they're not on it yet, your pick waits for them, and if they join later and pick you back, you match.`],
   ["Can anyone tell I'm on it?", "No. There's no list of members and no way to search for someone. You also get the same answer whether or not your crush is on the app, so nobody can use it to check on anyone."],
   ["What if my crush isn't on it yet?", "Save them anyway. If they join later and pick you back, you match. Nothing is sent to them unless you choose to send the anonymous note."],
   ["What happens if we match?", "You both see it on Friday. For 48 hours you can swap numbers, and only if you both agree. Then the match is removed from the app."],

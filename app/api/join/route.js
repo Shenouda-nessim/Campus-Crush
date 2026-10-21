@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { allow, emailHmac, emailId, ipOf, json, nowMs, requireStudent } from "../_server.js";
-import { isFounder, linkPending, makeInvites } from "../_crush.js";
+import { isFounder, linkPending, personalInvite } from "../_crush.js";
 import { nameKey } from "../../nameKey.js";
 import { weekKey } from "../../schedule.js";
 
@@ -31,9 +31,16 @@ export async function POST(req) {
     const ref = db.collection("invites").doc(code);
     const result = await db.runTransaction(async (tx) => {
       const s = await tx.get(ref);
-      if (!s.exists || s.data().used) return null;
+      if (!s.exists) return null;
+      const d = s.data();
+      if (d.multi) {
+        if ((d.uses || 0) >= d.max) return null;
+        tx.update(ref, { uses: (d.uses || 0) + 1 });
+        return d.by;
+      }
+      if (d.used) return null;
       tx.update(ref, { used: true, usedBy: me.uid });
-      return s.data().by;
+      return d.by;
     });
     if (!result) return json({ error: "invite-invalid" }, 400);
     invitedBy = result;
@@ -47,7 +54,7 @@ export async function POST(req) {
     { signups: FieldValue.increment(1), weeks: { [weekKey(nowMs())]: FieldValue.increment(1) } },
     { merge: true }
   );
-  await makeInvites(db, me.uid, me.email);
+  await personalInvite(db, me.uid, me.email);
   await linkPending(db, me.uid, me.email, name);
   return json({ ok: true });
 }

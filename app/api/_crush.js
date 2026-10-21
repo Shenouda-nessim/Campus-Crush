@@ -195,15 +195,20 @@ export const newCode = () => Array.from({ length: 8 }, () => ALPHABET[crypto.ran
 export const isFounder = (email) =>
   (process.env.FOUNDER_EMAILS || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean).includes(email);
 
-export async function makeInvites(db, uid, email) {
-  const count = isFounder(email) ? 10 : 3;
-  const codes = [];
-  for (let i = 0; i < count; i++) {
-    const code = newCode();
-    await db.collection("invites").doc(code).set({ by: uid, used: false, createdAt: nowMs() });
-    codes.push(code);
+// Each member has ONE personal invite code that can be shared with many friends (capped, so a leaked link
+// can't grow forever). Older single-use codes keep working.
+export const INVITE_MAX = 50;
+export const FOUNDER_INVITE_MAX = 500;
+export async function personalInvite(db, uid, email) {
+  const snap = await db.collection("invites").where("by", "==", uid).where("multi", "==", true).limit(1).get();
+  if (!snap.empty) {
+    const d = snap.docs[0];
+    return { code: d.id, uses: d.data().uses || 0, max: d.data().max };
   }
-  return codes;
+  const code = newCode();
+  const max = isFounder(email) ? FOUNDER_INVITE_MAX : INVITE_MAX;
+  await db.collection("invites").doc(code).set({ by: uid, multi: true, uses: 0, max, createdAt: nowMs() });
+  return { code, uses: 0, max };
 }
 
 // Deletes up to a few thousand matching documents.
