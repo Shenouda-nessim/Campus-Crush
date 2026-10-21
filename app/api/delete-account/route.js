@@ -20,7 +20,7 @@ export async function POST(req) {
   const pointing = await db.collection("crushes").where("toUid", "==", uid).get();
   for (const d of pointing.docs) await d.ref.update({ toUid: null });
   for (const [col, id] of [
-    ["crushes", uid], ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
+    ["crushes", uid], ["pushSubs", uid], ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
     ["limits", `crush_${uid}`], ["limits", `note_week_${uid}`], ["limits", `note_total_${uid}`],
   ]) {
     await db.collection(col).doc(id).delete();

@@ -26,13 +26,15 @@ export async function isBlockedEither(db, a, b) {
 
 // ---------------- The crush ----------------
 // Saves (or replaces) someone's crush. Nothing here tells the caller whether the person is a member.
-export async function saveCrush(db, uid, { name, email }) {
+export async function saveCrush(db, uid, { name, email, recurring = true }) {
   const now = nowMs();
   await settle(db, uid, now); // lock in any reveal that already happened before changing anything
   const key = nameKey(name);
   const toUid = email ? await memberByEmail(db, email) : await memberByName(db, key);
   await db.collection("crushes").doc(uid).set({
     active: true,
+    recurring: recurring !== false, // keep this crush every week until turned off (default), or just this Friday
+    endedAt: null,
     toUid: toUid && toUid !== uid ? toUid : null,
     toEmailHash: email ? emailHmac(email) : null,
     toNameHash: nameHmac(key),
@@ -62,9 +64,17 @@ export async function linkPending(db, uid, email, name) {
 // reveal. This creates the match (once) the first time either of them asks, as long as its window is open.
 export async function settle(db, uid, now = nowMs()) {
   const T = lastReveal(now);
-  const me = await db.collection("crushes").doc(uid).get();
+  const meRef = db.collection("crushes").doc(uid);
+  const me = await meRef.get();
   if (!me.exists) return null;
   const d = me.data();
+  const id = await createMatchIfMutual(db, uid, d, T, now);
+  // A "this Friday only" crush ends once its reveal has been processed (the match above is already saved).
+  if (d.active && d.recurring === false && d.updatedAt <= T) await meRef.update({ active: false, endedAt: T });
+  return id;
+}
+
+async function createMatchIfMutual(db, uid, d, T, now) {
   if (!d.active || !d.toUid || d.updatedAt > T) return null;
   const other = await db.collection("crushes").doc(d.toUid).get();
   const o = other.exists ? other.data() : null;
@@ -82,8 +92,16 @@ export async function settle(db, uid, now = nowMs()) {
   return ref.id;
 }
 
+// Does this person have a reveal waiting for them? (Includes a "this Friday only" crush that just ended.)
 export function eligibleThisReveal(crush, now = nowMs()) {
-  return !!(crush && crush.active && crush.updatedAt <= lastReveal(now));
+  const T = lastReveal(now);
+  return !!(crush && crush.updatedAt <= T && (crush.active || crush.endedAt === T));
+}
+
+// Switch "keep this crush every week" on or off without restarting the crush's clock.
+export async function setRecurring(db, uid, recurring) {
+  const ref = db.collection("crushes").doc(uid);
+  if ((await ref.get()).exists) await ref.update({ recurring: !!recurring });
 }
 
 export async function expireMatch(db, doc) {

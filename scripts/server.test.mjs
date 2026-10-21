@@ -65,7 +65,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8099, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Campus Crushhh <login@example.com>";
+  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8099/send";
   setNow(T0);
 });
@@ -256,7 +256,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.equal(r.body.note, "ok");
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].to, ["target@lehigh.edu"]);
-  assert.match(sent[0].subject, /Someone on Campus Crushhh connected with you/);
+  assert.match(sent[0].subject, /Someone on Campus Crush connected with you/);
   assert.ok(!/Ann|Noter|u22/.test(sent[0].html + sent[0].text), "must not hint at the sender");
   assert.match(sent[0].text, /Unsubscribe: https:\/\/app\.test\/unsubscribe\?e=/);
   assert.ok(sent[0].headers["List-Unsubscribe"]);
@@ -330,4 +330,66 @@ test("cleanup removes expired matches and old-version leftovers only", async () 
   assert.equal((await db.collection("matches").doc("live_match").get()).exists, true);
   assert.equal((await db.collection("picks").doc("old").get()).exists, false);
   assert.ok(live === undefined || live);
+});
+
+test("recurring: a crush stays every week by default; 'this Friday only' ends after its reveal", async () => {
+  setNow(T0);
+  const a = await member("u30", "Ann Weekly");
+  const b = await member("u31", "Bob Weekly");
+  const c = await member("u32", "Cat Oneshot");
+  const d = await member("u33", "Dan Oneshot");
+  await crush(a, "Bob", "Weekly", { email: "u31@lehigh.edu" });                      // default: recurring
+  await crush(b, "Ann", "Weekly", { email: "u30@lehigh.edu" });
+  await crush(c, "Dan", "Oneshot", { email: "u33@lehigh.edu", recurring: false });   // this Friday only
+  await crush(d, "Cat", "Oneshot", { email: "u32@lehigh.edu" });
+  assert.equal((await call("crush", "POST", a.token, { action: "status" })).body.recurring, true);
+  assert.equal((await call("crush", "POST", c.token, { action: "status" })).body.recurring, false);
+
+  setNow(after(R1 + 1800 * 1000));
+  // The one-shot crush still gets its reveal, even though it ends right after.
+  assert.equal((await call("reveal", "POST", c.token, {})).body.eligible, true);
+  assert.equal((await matchOf(c)).body.match.partnerName, "Dan Oneshot");
+  assert.equal((await matchOf(d)).body.match.partnerName, "Cat Oneshot");
+  assert.equal((await crushDoc(c.uid)).active, false);        // ended after the reveal
+  assert.equal((await crushDoc(a.uid)).active, true);         // recurring one carries on
+
+  // Toggling the setting later doesn't restart the crush's clock.
+  const before = (await crushDoc(a.uid)).updatedAt;
+  await call("crush", "POST", a.token, { action: "recurring", value: false });
+  const afterDoc = await crushDoc(a.uid);
+  assert.equal(afterDoc.recurring, false);
+  assert.equal(afterDoc.updatedAt, before);
+
+  // Next Friday: the recurring pair (still saved) matches again; the one-shot pair does not.
+  await call("crush", "POST", a.token, { action: "recurring", value: true });
+  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 1800 * 1000));
+  assert.equal((await reveal(a)).body.matched, true);
+  assert.equal((await reveal(c)).body.matched, false);
+});
+
+test("web push: subscribe, get the Friday notification (same for everyone), unsubscribe", async () => {
+  setNow(T0);
+  process.env.PUSH_DRY_RUN = "1";
+  const a = await member("u34", "Ann Pusher");
+  const b = await member("u35", "Bob Silent");
+  await crush(a, "Zed", "Nobody");
+  await crush(b, "Zed", "Nobody");
+  const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
+  assert.equal((await call("push", "POST", a.token, { action: "subscribe", subscription: { endpoint: "http://bad", keys: {} } })).status, 400);
+  assert.equal((await call("push", "POST", a.token, { action: "subscribe", subscription: sub })).status, 200);
+  assert.equal((await call("push", "POST", a.token, { action: "status" })).body.enabled, true);
+  assert.equal((await call("push", "POST", b.token, { action: "status" })).body.enabled, false);
+
+  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 3600 * 1000)); // the Friday after the others, so its reminder hasn't run yet
+  globalThis.__pushLog = [];
+  const r = await call("notify", "GET", null, null, { authorization: "Bearer secret" });
+  assert.equal(r.status, 200);
+  assert.equal(globalThis.__pushLog.length, 1);                      // only the subscribed person
+  assert.equal(globalThis.__pushLog[0].endpoint, "https://push.example/abc");
+  assert.equal(globalThis.__pushLog[0].payload.title, "Your reveal is ready");
+  assert.ok(!/match/i.test(globalThis.__pushLog[0].payload.body.replace(/Campus Crush/g, "")), "the notification must not hint at the result");
+
+  assert.equal((await call("push", "POST", a.token, { action: "unsubscribe" })).status, 200);
+  assert.equal((await call("push", "POST", a.token, { action: "status" })).body.enabled, false);
+  delete process.env.PUSH_DRY_RUN;
 });

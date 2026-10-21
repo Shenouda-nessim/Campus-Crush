@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, nowMs, requireStudent } from "../_server.js";
-import { eligibleThisReveal, saveCrush, sendAnonymousNote, turnOffCrush } from "../_crush.js";
+import { eligibleThisReveal, saveCrush, sendAnonymousNote, setRecurring, turnOffCrush } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -21,7 +21,12 @@ export async function POST(req) {
   if (body?.action === "status") {
     const s = await ref.get();
     const d = s.exists ? s.data() : null;
-    return json({ active: !!d?.active, eligible: eligibleThisReveal(d, nowMs()) });
+    return json({ active: !!d?.active, recurring: d?.recurring !== false, eligible: eligibleThisReveal(d, nowMs()) });
+  }
+
+  if (body?.action === "recurring") {
+    await setRecurring(db, me.uid, !!body.value);
+    return json({ ok: true });
   }
 
   if (body?.action === "off") {
@@ -40,7 +45,7 @@ export async function POST(req) {
   if (body?.note && !email) return json({ error: "note-needs-email" }, 400);
   if (!(await allow(db, `crush_${me.uid}`, { max: 10, windowMs: DAY }))) return json({ error: "too-many" }, 429);
 
-  await saveCrush(db, me.uid, { name, email: email || null });
+  await saveCrush(db, me.uid, { name, email: email || null, recurring: body?.recurring !== false });
   let note = null;
   if (body?.note) note = await sendAnonymousNote(db, me.uid, email);
   return json({ ok: true, note });

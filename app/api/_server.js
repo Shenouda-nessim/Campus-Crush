@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import nodemailer from "nodemailer";
+import webpush from "web-push";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { BRAND } from "../brand.js";
 
 export const LEHIGH = /^[^\s@]+@lehigh\.edu$/i;
@@ -207,3 +208,37 @@ export function revealEmail(unsub) {
 }
 
 export const unsubHeaders = (unsub) => ({ "List-Unsubscribe": `<${unsub}>` });
+
+
+// ---------- Web push notifications ----------
+// Keys: NEXT_PUBLIC_VAPID_PUBLIC_KEY (public) and VAPID_PRIVATE_KEY (secret).
+export const pushConfigured = () => !!(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) || !!process.env.PUSH_DRY_RUN;
+
+// Sends one notification. Returns "ok", "gone" (the browser unsubscribed; drop it) or "error".
+export async function sendPush(subscription, payload) {
+  if (process.env.PUSH_DRY_RUN) {
+    (globalThis.__pushLog ||= []).push({ endpoint: subscription.endpoint, payload });
+    return "ok";
+  }
+  try {
+    webpush.setVapidDetails(appUrl(), process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+    await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 6 * 60 * 60 });
+    return "ok";
+  } catch (e) {
+    return e?.statusCode === 404 || e?.statusCode === 410 ? "gone" : "error";
+  }
+}
+
+// Pushes to every device a student has turned notifications on for. Returns how many were delivered.
+export async function pushToUser(db, uid, payload) {
+  const ref = db.collection("pushSubs").doc(uid);
+  const snap = await ref.get();
+  const subs = snap.exists ? snap.data().subs || {} : {};
+  let sent = 0;
+  for (const [id, sub] of Object.entries(subs)) {
+    const r = await sendPush(sub, payload);
+    if (r === "ok") sent++;
+    else if (r === "gone") await ref.update({ [`subs.${id}`]: FieldValue.delete() });
+  }
+  return sent;
+}

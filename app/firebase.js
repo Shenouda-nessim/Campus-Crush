@@ -38,6 +38,8 @@ export const logOut = () => signOut(auth());
 // 6-digit code sign-in (switched on with NEXT_PUBLIC_EMAIL_CODES=1 once email sending is set up).
 export const USE_CODES = process.env.NEXT_PUBLIC_EMAIL_CODES === "1";
 
+export async function callApi(path, body, opts) { return api(path, body, opts); }
+
 async function api(path, body, { signedIn = true } = {}) {
   const headers = { "content-type": "application/json" };
   if (signedIn) headers.authorization = `Bearer ${await auth().currentUser.getIdToken()}`;
@@ -98,6 +100,7 @@ export const getInvites = () => api("/api/invites", {});
 export const saveCrush = (data) => api("/api/crush", { action: "save", ...data });
 export const crushStatus = () => api("/api/crush", { action: "status" });
 export const turnOffCrush = () => api("/api/crush", { action: "off" });
+export const setRecurring = (value) => api("/api/crush", { action: "recurring", value });
 export const openReveal = () => api("/api/reveal", {});
 export const getMatch = () => api("/api/match", {});
 export const swapNumbers = () => api("/api/match", { action: "swap" });

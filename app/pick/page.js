@@ -5,7 +5,8 @@ import { JoinStat, Shell, Header, card, btn, ghost, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
 import { BRAND } from "../brand";
 import { lastReveal, nextReveal } from "../schedule";
-import { crushStatus, getInvites, isLehighEmail, openReveal, saveCrush, turnOffCrush, useAuth, useStats } from "../firebase";
+import { disablePush, enablePush, pushState } from "../push";
+import { crushStatus, getInvites, isLehighEmail, openReveal, saveCrush, setRecurring, turnOffCrush, useAuth, useStats } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -43,6 +44,60 @@ function Clock({ ms }) {
   );
 }
 
+// A simple on/off switch.
+function Switch({ on, onChange, label, hint }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} className="flex w-full items-start gap-3 rounded-xl border border-rose-200 bg-white p-3 text-left" aria-pressed={on}>
+      <span className={`mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${on ? "bg-pink-500" : "bg-stone-300"}`}>
+        <span className={`h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-5" : ""}`} />
+      </span>
+      <span className="text-sm">
+        <span className="block font-semibold text-rose-950">{label}</span>
+        <span className="block text-xs text-stone-500">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+// Turn on phone/computer notifications for the Friday reveal.
+function PushCard() {
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { pushState().then(setState).catch(() => setState("unavailable")); }, []);
+  if (!state || state === "unavailable") return null;
+
+  const toggle = async () => {
+    setBusy(true); setMsg("");
+    try {
+      if (state === "on") { await disablePush(); setState("off"); }
+      else { await enablePush(); setState("on"); setMsg("Done. We'll notify you when your reveal is ready."); }
+    } catch (e) {
+      if (e?.code === "denied") { setState("blocked"); } else setMsg("We couldn't turn that on. Please try again.");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className={card}>
+      <h2 className="font-bold">Reveal notifications</h2>
+      {state === "ios-install" && (
+        <p className="mt-1 text-sm text-stone-600">To get a notification on iPhone, first add {BRAND} to your home screen: tap the Share button in Safari, then <b>Add to Home Screen</b>, and open it from there.</p>
+      )}
+      {state === "blocked" && <p className="mt-1 text-sm text-stone-600">Notifications are blocked for this site. Turn them back on in your browser or phone settings, then come back here.</p>}
+      {(state === "on" || state === "off") && (
+        <>
+          <p className="mb-3 mt-1 text-sm text-stone-600">Get a notification on this device when your Friday reveal is ready. It never says what the result is.</p>
+          <button onClick={toggle} disabled={busy} className={state === "on" ? ghost : `${btn} w-full`}>
+            {busy ? "…" : state === "on" ? "Turn notifications off" : "Turn on notifications"}
+          </button>
+        </>
+      )}
+      {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
+    </section>
+  );
+}
+
 function Invites() {
   const [codes, setCodes] = useState(null);
   const [copied, setCopied] = useState("");
@@ -74,6 +129,7 @@ function CrushForm({ onSaved, onCancel }) {
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState(false);
+  const [recurring, setRec] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const validEmail = isLehighEmail(email);
@@ -85,14 +141,14 @@ function CrushForm({ onSaved, onCancel }) {
     setError("");
     setBusy(true);
     try {
-      const r = await saveCrush({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail });
+      const r = await saveCrush({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail, recurring });
       write(LABEL, `${first.trim()} ${last.trim()}`);
       const msg =
         r.note === "limit-week" ? "Your crush is saved. You can send one anonymous note a week, so this one wasn't sent."
         : r.note === "limit-total" ? "Your crush is saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Your crush is saved. The anonymous note couldn't be sent right now."
         : note ? "Your crush is saved. If they haven't had a note before, they'll get yours." : "Your crush is saved.";
-      onSaved(msg);
+      onSaved(msg, recurring);
     } catch (err) {
       const c = err?.code;
       setError(
@@ -118,6 +174,12 @@ function CrushForm({ onSaved, onCancel }) {
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email (recommended)" autoComplete="off" className={field} />
         <p className="mt-1 text-xs text-stone-500">It makes sure we find the right person. We only keep a scrambled fingerprint of it.</p>
       </div>
+      <Switch
+        on={recurring}
+        onChange={setRec}
+        label="Keep this crush every week"
+        hint={recurring ? "On: they stay your crush each Friday until you change or turn it off, so if they join later and pick you, you match." : "Off: this crush only counts for the next Friday reveal."}
+      />
       <label className={`flex items-start gap-2 text-sm ${validEmail ? "text-stone-700" : "text-stone-400"}`}>
         <input type="checkbox" checked={note && validEmail} disabled={!validEmail} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
@@ -137,7 +199,7 @@ export default function Pick() {
   const { user, ready } = useAuth();
   const stats = useStats();
   const now = useNow();
-  const [status, setStatus] = useState(undefined);   // { active, eligible }
+  const [status, setStatus] = useState(undefined);   // { active, recurring, eligible }
   const [reveal, setReveal] = useState(null);        // { matched, eligible }
   const [editing, setEditing] = useState(false);
   const [info, setInfo] = useState("");
@@ -156,7 +218,7 @@ export default function Pick() {
     let live = true;
     Promise.all([crushStatus(), openReveal()])
       .then(([s, r]) => { if (live) { setStatus(s); setReveal(r); } })
-      .catch(() => { if (live) setStatus({ active: false, eligible: false }); });
+      .catch(() => { if (live) setStatus({ active: false, recurring: true, eligible: false }); });
     return () => { live = false; };
   }, [user]);
 
@@ -178,7 +240,12 @@ export default function Pick() {
   };
 
   const turnOff = async () => {
-    try { await turnOffCrush(); setStatus({ active: false, eligible: false }); setInfo("Your crush is turned off."); } catch {}
+    try { await turnOffCrush(); setStatus({ active: false, recurring: true, eligible: false }); setInfo("Your crush is turned off."); } catch {}
+  };
+
+  const toggleRecurring = async (value) => {
+    setStatus((s) => ({ ...s, recurring: value }));
+    try { await setRecurring(value); } catch { setStatus((s) => ({ ...s, recurring: !value })); }
   };
 
   if (!ready || !user?.hasProfile || status === undefined) return null;
@@ -224,7 +291,7 @@ export default function Pick() {
       <div className={`${card} pop-in text-center`}>
         <h2 className="text-xl font-bold">No match this week.</h2>
         <p className="mt-1 text-rose-800">Nobody ever knows who you picked.</p>
-        <p className="mt-2 text-sm text-stone-500">Your crush stays saved, so you&apos;re still in the running next Friday.</p>
+        <p className="mt-2 text-sm text-stone-500">{status.active && status.recurring ? "Your crush stays saved, so you're still in the running next Friday." : "Save a crush again whenever you like."}</p>
       </div>
     );
   }
@@ -240,8 +307,16 @@ export default function Pick() {
           <section className={`${card} text-center`}>
             <div className="text-xs uppercase tracking-widest text-stone-500">Your crush</div>
             <h2 className="mt-1 text-xl font-bold">{label || "Saved"}</h2>
-            <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">Only you know. It stays until you change it.</p>
+            <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">Only you know. Nobody else can see who you picked, or that you&apos;re on {BRAND}.</p>
             {info && <p className="mt-2 text-sm text-emerald-700">{info}</p>}
+            <div className="mt-3 text-left">
+              <Switch
+                on={status.recurring}
+                onChange={toggleRecurring}
+                label="Keep this crush every week"
+                hint={status.recurring ? "On: stays your crush each Friday until you change it or turn it off." : "Off: this crush ends after the next reveal."}
+              />
+            </div>
             <p className="mt-4 text-xs uppercase tracking-widest text-stone-500">Next reveal</p>
             <p className="mb-2 text-sm text-stone-600">{fmt(nextReveal(now))}</p>
             <Clock ms={nextReveal(now) - now} />
@@ -254,12 +329,13 @@ export default function Pick() {
           <>
             {info && !editing && <p className="rounded-xl bg-white p-3 text-center text-sm text-stone-600">{info}</p>}
             <CrushForm
-              onSaved={(msg) => { setInfo(msg); setEditing(false); setStatus({ active: true, eligible: false }); }}
+              onSaved={(msg, rec) => { setInfo(msg); setEditing(false); setStatus({ active: true, recurring: rec, eligible: false }); }}
               onCancel={status.active ? () => setEditing(false) : null}
             />
           </>
         )}
 
+        <PushCard />
         <Invites />
       </div>
       <p className="mt-6 text-center text-xs text-stone-400">Reveals are every Friday at 6 PM.</p>
