@@ -100,7 +100,7 @@ function PushCard() {
 
 // The message friends receive. Written to get a yes: it sounds like a friend, answers the biggest worry
 // (is this embarrassing / can people see me?) right away, and ends with one clear thing to do.
-const INVITE_TEXT = `Ok don't judge me 😅 There's a new app for Lehigh where you secretly pick your crush, and it only tells either of you if you BOTH picked each other. If not, nobody ever knows, and nobody can see who's on it. Takes a minute, here's my invite:`;
+const INVITE_TEXT = `You got in. 🔑 It’s invite-only and just for Lehigh students, and I saved you a spot. Join with my link:`;
 
 function Invites() {
   const [inv, setInv] = useState(null);
