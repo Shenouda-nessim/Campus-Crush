@@ -41,9 +41,7 @@ export default function Welcome() {
     } catch (err) {
       const c = err?.code;
       setError(
-        c === "invite-required" ? "You need an invite code from a friend who's already on here."
-        : c === "invite-invalid" ? "That invite code isn't valid or has already been used."
-        : c === "bad-name" ? "Enter your real first and last name."
+        c === "bad-name" ? "Enter your real first and last name."
         : c === "bad-phone" ? "Enter a valid phone number."
         : c === "too-many" ? "Too many tries. Please wait a bit and try again."
         : "We couldn't create your account. Please try again."
@@ -60,15 +58,11 @@ export default function Welcome() {
         <div className="mb-6 text-center text-xl"><Logo /></div>
         <form onSubmit={submit} className={`${card} space-y-3`}>
           <h1 className="text-lg font-bold">Welcome. One last step.</h1>
-          <p className="text-sm text-stone-600">Use your real name. It&apos;s how your crush can find you, and it can&apos;t be changed later.</p>
+          <p className="text-sm text-stone-600">Use your real name. It&apos;s how the person you pick can find you, and it can&apos;t be changed later.</p>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" autoComplete="name" className={field} />
           <div>
             <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" autoComplete="tel" className={field} />
             <p className="mt-1 text-xs text-stone-500">Only shared with a match, and only if you both choose to swap numbers.</p>
-          </div>
-          <div>
-            <input value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} placeholder="Invite code" className={`${field} font-mono tracking-widest`} maxLength={12} autoCapitalize="characters" />
-            <p className="mt-1 text-xs text-stone-500">Invite only for now. Ask a friend who&apos;s already on here.</p>
           </div>
           <label className="flex items-start gap-2 text-xs text-stone-600">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-rose-600" />

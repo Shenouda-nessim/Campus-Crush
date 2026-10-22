@@ -5,7 +5,7 @@ import { BRAND } from "../brand";
 export const metadata = { title: `Terms of Service | ${BRAND}` };
 
 const sections = [
-  ["Who can use " + BRAND, `${BRAND} is for current Lehigh University students who are 18 or older and have a verified @lehigh.edu email. You may only create one account, and you must give your real name and accurate information. Pretending to be another person is not allowed. Joining currently needs an invite code from an existing member; each code works once and may not be sold.`],
+  ["Who can use " + BRAND, `${BRAND} is for current Lehigh University students who are 18 or older and have a verified @lehigh.edu email. You may only create one account, and you must give your real name and accurate information. Pretending to be another person is not allowed.`],
   ["How it works", `You can save one crush at a time. Your crush stays saved until you change it or turn it off. Every Friday at 6 PM, if two people have saved each other, they get a match. A match lasts 48 hours and is then removed. Matches are not guaranteed, and we make no promise that you will match with anyone.`],
   ["Respect and safety", `Be kind. Do not harass, pressure, threaten, impersonate, or spam anyone, and do not use ${BRAND} for anything illegal. Anonymous notes are limited and are for a genuine, friendly hello; using them to prank or bully is not allowed. Never share another person's information. We may suspend or remove accounts that break these rules, without notice. You can report or block anyone you match with.`],
   ["Meeting in person", `${BRAND} does not screen, vet, or supervise anyone, and we are not responsible for what happens when people meet. Meet in a public place, tell a friend where you are going, and leave if you feel uncomfortable.`],

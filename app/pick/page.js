@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { JoinStat, Shell, Header, card, btn, ghost, field } from "../lib";
+import { Shell, Header, card, btn, ghost, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
 import { BRAND } from "../brand";
 import { lastReveal, nextReveal } from "../schedule";
 import { disablePush, enablePush, pushState } from "../push";
-import { crushStatus, getInvites, isLehighEmail, openReveal, saveCrush, setRecurring, turnOffCrush, useAuth, useStats } from "../firebase";
+import { crushStatus, getInvites, isLehighEmail, openReveal, saveCrush, setRecurring, turnOffCrush, useAuth } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
 const fmt = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -79,28 +79,27 @@ function PushCard() {
   };
 
   return (
-    <section className={card}>
-      <h2 className="font-bold">Reveal notifications</h2>
+    <div className="py-4 first:pt-0">
+      <h2 className="font-bold">Friday notification</h2>
       {state === "ios-install" && (
         <p className="mt-1 text-sm text-stone-600">To get a notification on iPhone, first add {BRAND} to your home screen: tap the Share button in Safari, then <b>Add to Home Screen</b>, and open it from there.</p>
       )}
       {state === "blocked" && <p className="mt-1 text-sm text-stone-600">Notifications are blocked for this site. Turn them back on in your browser or phone settings, then come back here.</p>}
       {(state === "on" || state === "off") && (
         <>
-          <p className="mb-3 mt-1 text-sm text-stone-600">Get a notification on this device when your Friday reveal is ready. It never says what the result is.</p>
+          <p className="mb-3 mt-1 text-sm text-stone-600">Get a notification on this device when your reveal is ready. It never says what the result is.</p>
           <button onClick={toggle} disabled={busy} className={state === "on" ? ghost : `${btn} w-full`}>
             {busy ? "…" : state === "on" ? "Turn notifications off" : "Turn on notifications"}
           </button>
         </>
       )}
       {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
-    </section>
+    </div>
   );
 }
 
-// The message friends receive. Written to get a yes: it sounds like a friend, answers the biggest worry
-// (is this embarrassing / can people see me?) right away, and ends with one clear thing to do.
-const INVITE_TEXT = `Invite only. Join:`;
+// The message friends receive: short, Lehigh-only, with the link right after.
+const INVITE_TEXT = `Lehigh students only. Join:`;
 
 function Invites() {
   const [inv, setInv] = useState(null);
@@ -124,17 +123,17 @@ function Invites() {
   };
 
   return (
-    <section className={card}>
+    <div className="py-4 last:pb-0">
       <h2 className="font-bold">Invite friends</h2>
-      <p className="mt-1 text-sm text-stone-600">{BRAND} is invite only, and this is your personal link. Send it to as many friends as you like. The more people you know are on it, the better your odds.</p>
+      <p className="mt-1 text-sm text-stone-600">Send your link to as many friends as you like. The more people you know on {BRAND}, the better your odds.</p>
       <button onClick={invite} className={`${btn} mt-3 w-full`}>{canShare ? "Invite friends" : copied ? "Copied ✓" : "Copy invite message"}</button>
       {canShare && <button onClick={copy} className="mt-2 block w-full text-center text-xs font-semibold text-rose-600 underline">{copied ? "Copied ✓" : "Copy the message instead"}</button>}
       <div className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">
         <p>{INVITE_TEXT}</p>
         <p className="mt-1 break-all font-semibold text-rose-700">{link}</p>
       </div>
-      <p className="mt-3 text-xs text-stone-400">{inv.uses === 0 ? "No one has joined with your link yet." : `${inv.uses} friend${inv.uses === 1 ? "" : "s"} joined with your link.`} Your friend taps the link, signs up with their Lehigh email, and your invite fills in by itself.</p>
-    </section>
+      <p className="mt-3 text-xs text-stone-400">{inv.uses === 0 ? "No one has joined with your link yet." : `${inv.uses} friend${inv.uses === 1 ? "" : "s"} joined with your link.`}</p>
+    </div>
   );
 }
 
@@ -158,10 +157,10 @@ function CrushForm({ onSaved, onCancel }) {
       const r = await saveCrush({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail, recurring });
       write(LABEL, `${first.trim()} ${last.trim()}`);
       const msg =
-        r.note === "limit-week" ? "Your crush is saved. You can send one anonymous note a week, so this one wasn't sent."
-        : r.note === "limit-total" ? "Your crush is saved. You've used all your anonymous notes for now."
-        : r.note === "not-configured" || r.note === "send-failed" ? "Your crush is saved. The anonymous note couldn't be sent right now."
-        : note ? "Your crush is saved. If they haven't had a note before, they'll get yours." : "Your crush is saved.";
+        r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so this one wasn't sent."
+        : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
+        : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
+        : note ? "Saved. If they haven't had a note before, they'll get yours." : "Saved.";
       onSaved(msg, recurring);
     } catch (err) {
       const c = err?.code;
@@ -178,8 +177,8 @@ function CrushForm({ onSaved, onCancel }) {
 
   return (
     <form onSubmit={submit} className={`${card} space-y-3`}>
-      <h2 className="text-lg font-bold">Who&apos;s your crush?</h2>
-      <p className="text-sm text-stone-600">Only you will ever see this. We won&apos;t tell you whether they&apos;re on {BRAND}, and we won&apos;t tell them anything unless you both pick each other.</p>
+      <h2 className="text-lg font-bold">Who caught your eye?</h2>
+      <p className="text-sm text-stone-600">Anyone you’d be curious to get to know. It doesn’t have to be a big crush. Only you will ever see this, and nobody learns anything unless you both pick each other.</p>
       <div className="grid grid-cols-2 gap-2">
         <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="off" className={field} />
         <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="off" className={field} />
@@ -191,8 +190,8 @@ function CrushForm({ onSaved, onCancel }) {
       <Switch
         on={recurring}
         onChange={setRec}
-        label="Keep this crush every week"
-        hint={recurring ? "On: they stay your crush each Friday until you change or turn it off, so if they join later and pick you, you match." : "Off: this crush only counts for the next Friday reveal."}
+        label="Keep them every week"
+        hint={recurring ? "On: stays your pick each Friday until you change it, so if they join later and pick you, you match." : "Off: only counts for the next Friday reveal."}
       />
       <label className={`flex items-start gap-2 text-sm ${validEmail ? "text-stone-700" : "text-stone-400"}`}>
         <input type="checkbox" checked={note && validEmail} disabled={!validEmail} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
@@ -202,7 +201,7 @@ function CrushForm({ onSaved, onCancel }) {
         </span>
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save my crush"}</button>
+      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save"}</button>
       {onCancel && <button type="button" onClick={onCancel} className={ghost}>Cancel</button>}
     </form>
   );
@@ -211,7 +210,6 @@ function CrushForm({ onSaved, onCancel }) {
 export default function Pick() {
   const router = useRouter();
   const { user, ready } = useAuth();
-  const stats = useStats();
   const now = useNow();
   const [status, setStatus] = useState(undefined);   // { active, recurring, eligible }
   const [reveal, setReveal] = useState(null);        // { matched, eligible }
@@ -254,7 +252,7 @@ export default function Pick() {
   };
 
   const turnOff = async () => {
-    try { await turnOffCrush(); setStatus({ active: false, recurring: true, eligible: false }); setInfo("Your crush is turned off."); } catch {}
+    try { await turnOffCrush(); setStatus({ active: false, recurring: true, eligible: false }); setInfo("Turned off."); } catch {}
   };
 
   const toggleRecurring = async (value) => {
@@ -305,7 +303,7 @@ export default function Pick() {
       <div className={`${card} pop-in text-center`}>
         <h2 className="text-xl font-bold">No match this week.</h2>
         <p className="mt-1 text-rose-800">Nobody ever knows who you picked.</p>
-        <p className="mt-2 text-sm text-stone-500">{status.active && status.recurring ? "Your crush stays saved, so you're still in the running next Friday." : "Save a crush again whenever you like."}</p>
+        <p className="mt-2 text-sm text-stone-500">{status.active && status.recurring ? "Your pick stays saved, so you’re still in the running next Friday." : "Pick someone again whenever you like."}</p>
       </div>
     );
   }
@@ -313,29 +311,28 @@ export default function Pick() {
   return (
     <Shell>
       <Header />
-      <JoinStat stats={stats} className="mb-4" />
       <div className="space-y-4">
         {top}
 
         {status.active && !editing ? (
           <section className={`${card} text-center`}>
-            <div className="text-xs uppercase tracking-widest text-stone-500">Your crush</div>
+            <div className="text-xs uppercase tracking-widest text-stone-500">Your pick</div>
             <h2 className="mt-1 text-xl font-bold">{label || "Saved"}</h2>
-            <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">Only you know. Nobody else can see who you picked, or that you&apos;re on {BRAND}.</p>
+            <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">Only you know. Nobody can see who you picked, or that you’re on {BRAND}.</p>
             {info && <p className="mt-2 text-sm text-emerald-700">{info}</p>}
             <div className="mt-3 text-left">
               <Switch
                 on={status.recurring}
                 onChange={toggleRecurring}
-                label="Keep this crush every week"
-                hint={status.recurring ? "On: stays your crush each Friday until you change it or turn it off." : "Off: this crush ends after the next reveal."}
+                label="Keep them every week"
+                hint={status.recurring ? "On: stays your pick each Friday until you change it or turn it off." : "Off: ends after the next reveal."}
               />
             </div>
             <p className="mt-4 text-xs uppercase tracking-widest text-stone-500">Next reveal</p>
             <p className="mb-2 text-sm text-stone-600">{fmt(nextReveal(now))}</p>
             <Clock ms={nextReveal(now) - now} />
             <div className="mt-4 flex gap-2">
-              <button onClick={() => { setEditing(true); setInfo(""); }} className={ghost}>Change crush</button>
+              <button onClick={() => { setEditing(true); setInfo(""); }} className={ghost}>Change</button>
               <button onClick={turnOff} className={ghost}>Turn off</button>
             </div>
           </section>
@@ -349,8 +346,10 @@ export default function Pick() {
           </>
         )}
 
-        <PushCard />
-        <Invites />
+        <section className={`${card} divide-y divide-rose-100`}>
+          <PushCard />
+          <Invites />
+        </section>
       </div>
       <p className="mt-6 text-center text-xs text-stone-400">Reveals are every Friday at 6 PM.</p>
       <DeleteAccount />

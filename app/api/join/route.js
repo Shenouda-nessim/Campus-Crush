@@ -1,12 +1,12 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { allow, emailHmac, emailId, ipOf, json, nowMs, requireStudent } from "../_server.js";
-import { isFounder, linkPending, personalInvite } from "../_crush.js";
+import { linkPending, personalInvite } from "../_crush.js";
 import { nameKey } from "../../nameKey.js";
 import { weekKey } from "../../schedule.js";
 
 export const runtime = "nodejs";
 
-// Creates a student's profile. Invite-only: you need a code from a friend (the founder skips this).
+// Creates a student's profile. Open to any verified Lehigh student.
 export async function POST(req) {
   let me;
   try { me = await requireStudent(req); } catch (r) { return r; }
@@ -24,26 +24,17 @@ export async function POST(req) {
   const userRef = db.collection("users").doc(me.uid);
   if ((await userRef.get()).exists) return json({ ok: true, already: true });
 
+  // Open to every verified Lehigh student. A friend’s link (?invite=CODE) is only used to credit them.
   let invitedBy = null;
-  if (!isFounder(me.email)) {
-    const code = String(body?.invite || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code.length !== 8) return json({ error: "invite-required" }, 400);
+  const code = String(body?.invite || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (code.length === 8) {
     const ref = db.collection("invites").doc(code);
-    const result = await db.runTransaction(async (tx) => {
+    invitedBy = await db.runTransaction(async (tx) => {
       const s = await tx.get(ref);
-      if (!s.exists) return null;
-      const d = s.data();
-      if (d.multi) {
-        if ((d.uses || 0) >= d.max) return null;
-        tx.update(ref, { uses: (d.uses || 0) + 1 });
-        return d.by;
-      }
-      if (d.used) return null;
-      tx.update(ref, { used: true, usedBy: me.uid });
-      return d.by;
+      if (!s.exists || !s.data().multi) return null;
+      tx.update(ref, { uses: (s.data().uses || 0) + 1 });
+      return s.data().by;
     });
-    if (!result) return json({ error: "invite-invalid" }, 400);
-    invitedBy = result;
   }
 
   const key = nameKey(name);

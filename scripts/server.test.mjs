@@ -79,7 +79,7 @@ test("every endpoint needs a signed-in Lehigh student", async () => {
   assert.equal((await call("notify", "GET", null, null)).status, 403);
 });
 
-test("joining: invite only, one personal link for many friends (capped), founder skips, good name and phone required", async () => {
+test("joining: open to any student, one personal link credits friends, good name and phone required", async () => {
   const f = await member("u0", "Fay Founder");
   const inv = (await call("invites", "POST", f.token, {})).body;
   assert.equal(inv.max, 500);                    // founders get a bigger allowance
@@ -88,24 +88,19 @@ test("joining: invite only, one personal link for many friends (capped), founder
   assert.equal((await call("invites", "POST", f.token, {})).body.code, inv.code); // always the same personal code
 
   const guest = await signedIn("guest1");
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "6105550100" })).body.error, "invite-required");
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "6105550100", invite: "ZZZZZZZZ" })).body.error, "invite-invalid");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus", phone: "6105550100", invite: invites[0].code })).body.error, "bad-name");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "123", invite: invites[0].code })).body.error, "bad-phone");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "(610) 555-0100", invite: invites[0].code })).status, 200);
 
-  // The personal code works for MANY friends, and counts each one.
+  // A friend’s link is credited, and counts each person who joins with it.
   const guest2 = await signedIn("guest2");
   assert.equal((await call("join", "POST", guest2.token, { name: "Gia Guest", phone: "6105550100", invite: invites[0].code })).status, 200);
   assert.equal((await call("invites", "POST", f.token, {})).body.uses, 2);
-  // An old single-use code still works exactly once.
-  await db.collection("invites").doc("LEGACY01").set({ by: f.uid, used: false });
+  // Joining needs no invite at all, and a wrong code is ignored.
   const g3 = await signedIn("guest3"), g4 = await signedIn("guest4");
-  assert.equal((await call("join", "POST", g3.token, { name: "Gil Guest", phone: "6105550100", invite: "LEGACY01" })).status, 200);
-  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "LEGACY01" })).body.error, "invite-invalid");
-  // A code past its cap stops working.
-  await db.collection("invites").doc("CAPPED01").set({ by: f.uid, multi: true, uses: 1, max: 1 });
-  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "CAPPED01" })).body.error, "invite-invalid");
+  assert.equal((await call("join", "POST", g3.token, { name: "Gil Guest", phone: "6105550100" })).status, 200);
+  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "ZZZZZZZZ" })).status, 200);
+  assert.equal((await call("invites", "POST", f.token, {})).body.uses, 2);
   // Each new member gets their own personal code (50 friends), and is searchable internally.
   const mine = (await call("invites", "POST", guest.token, {})).body;
   assert.equal(mine.max, 50);

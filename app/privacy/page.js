@@ -5,7 +5,7 @@ import { BRAND } from "../brand";
 export const metadata = { title: `Privacy Policy | ${BRAND}` };
 
 const sections = [
-  ["What we collect", `Your name, @lehigh.edu email and phone number. The crush you save (see below), your match results, and the invite codes you use. If you turn on notifications, we also keep a technical address for that device so we can send them. We do not collect photos or profile details.`],
+  ["What we collect", `Your name, @lehigh.edu email and phone number. The crush you save (see below), your match results, and which friend’s link you joined with. If you turn on notifications, we also keep a technical address for that device so we can send them. We do not collect photos or profile details.`],
   ["Your crush is private", `We never tell anyone who you picked. If a pick isn't mutual, the other person is never told. We do not keep a readable list of who likes whom: the name and email you enter for your crush are turned into one-way scrambled fingerprints that are only used to check for a mutual pick. We never tell you whether your crush is a member, and nobody can look anyone up.`],
   ["Anonymous notes", `If you choose to send an anonymous note, we use the email you type to send one short message saying someone connected with them. It never says who it's from. We keep a scrambled fingerprint of that address so we only ever email it once, and we stop if they unsubscribe.`],
   ["Matches and number swaps", `If two people pick each other, they get a match that lasts 48 hours, and then it is removed from the app. Your phone number is shown to your match only if both of you choose to swap numbers, and only while the match is open.`],
