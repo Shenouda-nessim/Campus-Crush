@@ -16,7 +16,7 @@ const sections = [
   ["Your choices", `You can delete your account at any time with the "Delete my account" button in the app. That permanently removes your profile, your saved crush, your matches and your sign-in. You can also email us to ask what we hold about you.`],
   ["Age", `${BRAND} is only for people 18 or older. If we learn that someone under 18 has signed up, we will delete the account.`],
   ["Not affiliated with Lehigh University", `${BRAND} is an independent student project. It is not run, endorsed or supported by Lehigh University.`],
-  ["Changes and contact", `We may update this policy and will change the date below when we do. Questions or requests? Contact us at [your contact email].`],
+  ["Changes and contact", `We may update this policy and will change the date below when we do. Questions or requests? Contact us at campuscrushhhh@gmail.com.`],
 ];
 
 export default function Privacy() {

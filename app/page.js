@@ -193,6 +193,10 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        <div className="mt-6 rounded-2xl border border-rose-200 bg-white p-5">
+          <h3 className="font-bold text-rose-950">Change your mind anytime. No stress.</h3>
+          <p className="mt-1 text-stone-600">Your pick stays saved every Friday until you change it, so you never have to redo anything. Find someone else interesting? Update your pick and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
+        </div>
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">
@@ -221,6 +225,7 @@ export default function Home() {
 
       <footer className="mt-20 border-t border-rose-200 pt-6 pb-6 text-center text-xs text-stone-500">
         <p><Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
+        <p className="mt-2">Contact: <a href="mailto:campuscrushhhh@gmail.com" className="underline">campuscrushhhh@gmail.com</a></p>
         <p className="mt-2 text-[11px] text-stone-400">{BRAND} is built by a Lehigh student and is not affiliated with Lehigh University.</p>
       </footer>
     </Shell>

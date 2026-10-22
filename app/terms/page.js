@@ -14,7 +14,7 @@ const sections = [
   ["No warranty", `${BRAND} is provided as is, without warranties of any kind. To the extent allowed by law, ${BRAND} and its creators are not liable for any damages arising from your use of the service or from interactions with other users.`],
   ["Not affiliated with Lehigh University", `${BRAND} is an independent student project. It is not run, endorsed or supported by Lehigh University.`],
   ["Changes and ending your account", `We may update these Terms or the service. If you keep using ${BRAND} after a change, you accept the update. You can delete your account at any time using the "Delete my account" button in the app.`],
-  ["Contact", `Questions about these Terms? Contact us at [your contact email].`],
+  ["Contact", `Questions about these Terms? Contact us at campuscrushhhh@gmail.com.`],
 ];
 
 export default function Terms() {
