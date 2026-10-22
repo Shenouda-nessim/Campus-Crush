@@ -275,7 +275,9 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.match(sent[0].text, /Unsubscribe: https:\/\/app\.test\/unsubscribe\?e=/);
   assert.ok(sent[0].headers["List-Unsubscribe"]);
   assert.ok(!sent[0].html.includes("See how it works"), "note should carry no promo button");
-  assert.ok(!sent[0].text.includes("Join:"), "note should carry no join link");
+  assert.ok(sent[0].text.includes("https://app.test"), "note links to the site");
+  assert.ok(sent[0].html.includes('href="https://app.test"'), "note links to the site");
+  assert.ok(!sent[0].text.includes("hint"), "no hint unless the sender wrote one");
 
   // Another person likes the same target: no second email.
   await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true });
@@ -297,6 +299,22 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.equal(sup.body.note, "ok");
   assert.equal(sent.length, 1);
   assert.equal((await pick(c, "Kit", "Kat", { email: "x@gmail.com", note: true })).body.error, "bad-email");
+});
+
+test("anonymous note can carry a short hint, with no links or contact details, safely escaped", async () => {
+  setNow(T0);
+  sent.length = 0;
+  const a = await member("u42", "Ann Hinter");
+  const bad = ["see me at http://x.co", "email me a@b.c", "text 610 555 0199", "go to foo.com", "x".repeat(141)];
+  for (const h of bad) assert.equal((await pick(a, "Hal", "Target", { email: "hal@lehigh.edu", note: true, hint: h })).body.error, "bad-hint", h);
+  assert.equal(sent.length, 0);
+  const ok = await pick(a, "Hal", "Target", { email: "hal@lehigh.edu", note: true, hint: "We have the same <b>9am</b> class & the same coffee order" });
+  assert.equal(ok.body.note, "ok");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /They left you a hint:/);
+  assert.match(sent[0].text, /same <b>9am<\/b> class/);
+  assert.ok(sent[0].html.includes("same &lt;b&gt;9am&lt;/b&gt; class &amp; the same"), "hint is escaped in HTML");
+  assert.ok(!/Hinter|u42/.test(sent[0].html + sent[0].text), "must not hint at the sender by name");
 });
 
 test("deleting an account removes everything, and leaves others' picks waiting", async () => {

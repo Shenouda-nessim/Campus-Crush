@@ -198,7 +198,16 @@ export async function blockUser(db, uid, target) {
 // ---------------- The anonymous note ----------------
 // Emails the crush ONE short note, ever. It never says who it is from. Returns a status the sender can see,
 // which never depends on whether the recipient is a member or was already emailed.
-export async function sendAnonymousNote(db, uid, email) {
+// A hint is short plain text. No links or contact details, so a note can't be used to pull someone off the app or spam them.
+export function cleanHint(raw) {
+  const hint = String(raw || "").replace(/\s+/g, " ").trim();
+  if (!hint) return "";
+  if (hint.length > 140) return null;
+  if (/https?:|www\.|\.(com|net|org|edu|io|co|me|ly)\b|@|\d[\s.\-()]*\d[\s.\-()]*\d[\s.\-()]*\d[\s.\-()]*\d[\s.\-()]*\d[\s.\-()]*\d/i.test(hint)) return null;
+  return hint;
+}
+
+export async function sendAnonymousNote(db, uid, email, hint = "") {
   email = String(email || "").trim().toLowerCase();
   if (!LEHIGH.test(email)) return "not-lehigh";
   if (!mailConfigured()) return "not-configured";
@@ -216,7 +225,7 @@ export async function sendAnonymousNote(db, uid, email) {
   if (!first) return "ok";
   try {
     const unsub = unsubUrl(email);
-    await sendMail({ to: email, ...noteEmail(unsub), headers: unsubHeaders(unsub) });
+    await sendMail({ to: email, ...noteEmail(unsub, hint), headers: unsubHeaders(unsub) });
   } catch {
     await ref.delete();
     return "send-failed";

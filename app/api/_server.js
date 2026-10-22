@@ -165,24 +165,31 @@ export function codeEmail(code) {
 }
 
 // The anonymous note. It never names or hints at who sent it.
-export function noteEmail(unsub) {
+const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function noteEmail(unsub, hint = "") {
+  const site = appUrl();
   const text = [
     `Someone on ${BRAND} connected with you.`,
     "",
+    ...(hint ? ["They left you a hint:", `"${hint}"`, ""] : []),
     "We can't tell you who, and nobody ever will unless you both pick each other.",
-    `${BRAND} is a private, invite-only app for Lehigh students. Nothing is shared unless you both pick each other.`,
+    `${BRAND} is a private app for Lehigh students. Nothing is shared unless you both pick each other.`,
     "",
-    "If you're curious, ask a friend who's on it for an invite.",
+    `Curious? ${site}`,
     "",
     `Don't want emails like this? Unsubscribe: ${unsub}`,
   ].join("\n");
+  const hintBlock = hint
+    ? `<p style="margin:20px 0 0;background:#f5f1ef;border-radius:12px;padding:16px 18px;font-size:16px;line-height:24px;color:#1c1917;"><span style="display:block;margin-bottom:4px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#78716c;font-weight:700;">Their hint</span>&ldquo;${escapeHtml(hint)}&rdquo;</p>`
+    : "";
   const html = frame({
-    preheader: "A Lehigh student wanted you to know. They'll stay anonymous.",
+    preheader: hint ? "They left you a hint. They'll stay anonymous." : "A Lehigh student wanted you to know. They'll stay anonymous.",
     label: "A quiet hello",
     title: `Someone on ${BRAND} connected with you`,
-    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private, invite-only app for Lehigh students. If you&rsquo;re curious, ask a friend who&rsquo;s on it for an invite.`,
-    extra: "",
-    footer: `You&rsquo;ll only get this once. <a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this.`,
+    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. Curious? <a href="${site}" style="color:#be123c;">Take a look</a>.`,
+    extra: hintBlock,
+    footer: `You&rsquo;ll only get this once. <a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
   });
   return { subject: `Someone on ${BRAND} connected with you`, html, text };
 }

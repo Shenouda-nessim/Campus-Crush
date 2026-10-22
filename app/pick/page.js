@@ -101,6 +101,7 @@ function AddForm({ full, onAdded }) {
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState(false);
+  const [hint, setHint] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const validEmail = isLehighEmail(email);
@@ -116,14 +117,14 @@ function AddForm({ full, onAdded }) {
     setError("");
     setBusy(true);
     try {
-      const r = await addPick({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail });
+      const r = await addPick({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail, hint: note && validEmail ? hint.trim() : "" });
       const map = labels(); map[r.id] = `${first.trim()} ${last.trim()}`; write(LABELS, JSON.stringify(map));
       const msg =
         r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
         : "Saved.";
-      setFirst(""); setLast(""); setEmail(""); setNote(false);
+      setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
       onAdded(msg, r.matched);
     } catch (err) {
       const c = err?.code;
@@ -131,6 +132,7 @@ function AddForm({ full, onAdded }) {
         c === "not-yourself" ? "That's your own email."
         : c === "bad-name" ? "Enter their real first and last name."
         : c === "bad-email" ? "Use their @lehigh.edu email, or leave it blank."
+        : c === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less."
         : c === "full" ? "You already have someone picked. Remove them first."
         : c === "limit-week" ? "You've changed your pick 3 times this week. Try again in a few days."
         : c === "too-many" ? "That's a lot of changes today. Try again tomorrow."
@@ -157,6 +159,15 @@ function AddForm({ full, onAdded }) {
           <span className="block text-xs text-stone-500">One short email, ever. It says someone on {BRAND} connected with them, never who.</span>
         </span>
       </label>
+      {note && validEmail && (
+        <div>
+          <textarea
+            value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+            placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} resize-none text-sm`}
+          />
+          <p className="mt-1 text-xs text-stone-500">{hint.length}/140. Make it a hint, not a giveaway. No links or contact info. We don&apos;t save it.</p>
+        </div>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save pick"}</button>
     </form>
