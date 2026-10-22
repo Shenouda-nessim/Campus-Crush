@@ -119,16 +119,17 @@ test("saving a pick never reveals whether they're on the app", async () => {
   const a = await member("u1", "Ann Archer");
   const b = await member("u2", "Bob Baker");
   const onApp = await pick(a, "Bob", "Baker", { email: "u2@lehigh.edu" });
-  const notOnApp = await pick(a, "Zed", "Nobody", { email: "nobody-here@lehigh.edu" });
   const nameOnly = await pick(a, "Bob", "Baker");
   assert.deepEqual(noId(onApp.body), { ok: true, note: null, matched: false });
-  assert.deepEqual(noId(notOnApp.body), noId(onApp.body));
   assert.deepEqual(noId(nameOnly.body), noId(onApp.body));
+  const c = await member("u41", "Cy Newton");
+  const notOnApp = await pick(c, "Zed", "Nobody", { email: "nobody-here@lehigh.edu" });   // same reply as for a real member
+  assert.deepEqual(noId(notOnApp.body), noId(onApp.body));
   assert.equal((await pick(a, "Ann", "Lee", { email: "u1@lehigh.edu" })).body.error, "not-yourself");
   assert.equal((await pick(a, "Zed", "Nobody", { email: "x@gmail.com" })).body.error, "bad-email");
   assert.equal((await pick(a, "Zed", "", {})).body.error, "bad-name");
   assert.equal((await pick(a, "Zed", "Nobody", { note: true })).body.error, "note-needs-email");
-  assert.equal((await picksOf(a)).length, 2);   // Bob (twice = once) and Zed
+  assert.equal((await picksOf(a)).length, 1);   // one at a time: Bob (twice = once), then Zed was refused
   assert.ok(b);
 });
 
@@ -151,21 +152,20 @@ test("a mutual pick becomes a match instantly, and both are told without names",
   assert.ok(sent.every((x) => !/Ann|Bob|Mutual/.test(x.text + x.html)), "the email must not name the match");
 });
 
-test("the first person to pick you back is your match; the next one waits until it ends", async () => {
+test("you pick one person at a time; only a mutual pick matches", async () => {
   setNow(T0);
   const a = await member("u5", "Ann First");
   const b = await member("u6", "Bob Second");
   const c = await member("u7", "Cat First");
   await pick(a, "Bob", "Second", { email: "u6@lehigh.edu" });
-  await pick(a, "Cat", "First", { email: "u7@lehigh.edu" });
-  assert.equal((await pick(c, "Ann", "First", { email: "u5@lehigh.edu" })).body.matched, true);   // Cat is first
-  assert.equal((await pick(b, "Ann", "First", { email: "u5@lehigh.edu" })).body.matched, false);   // Ann already has a match
+  assert.equal((await pick(c, "Ann", "First", { email: "u5@lehigh.edu" })).body.matched, false);   // Ann picked Bob, not Cat
+  assert.equal((await matchOf(a)).body.match, null);
+  assert.equal((await pick(a, "Cat", "First", { email: "u7@lehigh.edu" })).body.error, "full");   // one at a time
+  const [mine] = await picksOf(a);
+  await call("crush", "POST", a.token, { action: "remove", id: mine.id });                         // swap to Cat
+  assert.equal((await pick(a, "Cat", "First", { email: "u7@lehigh.edu" })).body.matched, true);
   assert.equal((await matchOf(a)).body.match.partnerName, "Cat First");
   assert.equal((await matchOf(b)).body.match, null);
-
-  setNow(after(Date.parse(T0) + 49 * HOUR));                               // Cat's match ends
-  assert.equal((await matchOf(a)).body.match.partnerName, "Bob Second");  // now Bob's mutual pick counts
-  assert.equal((await picksOf(c)).length, 0);                               // Cat and Ann go back to choosing
 });
 
 test("a pick on someone who joins later finds them silently, and matches the moment they pick back", async () => {
@@ -201,21 +201,25 @@ test("name-only picks work when the name is unique, and never guess between two 
   assert.ok(s1);
 });
 
-test("limits: 3 picks at a time, 3 new picks a week, removing frees a slot", async () => {
+test("limits: one pick at a time, 3 changes a week, removing frees the slot", async () => {
   setNow(T0);
   const a = await member("u36", "Ann Limits");
-  for (const n of ["One", "Two", "Three"]) assert.equal((await pick(a, "Pat", n)).status, 200);
-  assert.equal((await pick(a, "Pat", "Four")).body.error, "full");
-  const ids = await picksOf(a);
-  assert.equal(ids.length, 3);
-  await call("crush", "POST", a.token, { action: "remove", id: ids[0].id });
-  assert.equal((await picksOf(a)).length, 2);
-  assert.equal((await pick(a, "Pat", "Four")).body.error, "limit-week");     // 3 new picks already used this week
+  assert.equal((await pick(a, "Pat", "One")).status, 200);
+  assert.equal((await pick(a, "Pat", "Two")).body.error, "full");
+  for (const n of ["Two", "Three"]) {
+    const [cur] = await picksOf(a);
+    await call("crush", "POST", a.token, { action: "remove", id: cur.id });
+    assert.equal((await pick(a, "Pat", n)).status, 200);
+  }
+  const [cur] = await picksOf(a);
+  await call("crush", "POST", a.token, { action: "remove", id: cur.id });
+  assert.equal((await pick(a, "Pat", "Four")).body.error, "limit-week");     // 3 picks already used this week
   setNow(after(Date.parse(T0) + 8 * 24 * HOUR));
   assert.equal((await pick(a, "Pat", "Four")).status, 200);
   const other = await member("u37", "Bob Other");
-  await call("crush", "POST", other.token, { action: "remove", id: ids[1].id });   // can't remove someone else's pick
-  assert.equal((await picksOf(a)).length, 3);
+  const [mine] = await picksOf(a);
+  await call("crush", "POST", other.token, { action: "remove", id: mine.id });   // can't remove someone else's pick
+  assert.equal((await picksOf(a)).length, 1);
 });
 
 test("number swap: both must agree, numbers appear only then, and the match expires after 48 hours", async () => {
@@ -278,6 +282,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.equal(sent.length, 1);
 
   // Same sender, a different person, same week: limited.
+  await call("crush", "POST", a.token, { action: "remove", id: (await picksOf(a))[0].id });
   assert.equal((await pick(a, "Una", "Other", { email: "una@lehigh.edu", note: true })).body.note, "limit-week");
   assert.equal(sent.length, 1);
 

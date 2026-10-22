@@ -9,7 +9,7 @@ import {
 } from "./firebase";
 
 const steps = [
-  ["Pick up to 3 people", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
+  ["Pick someone", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
   ["Get notified instantly", "The moment someone you picked picks you back, you both get a notification. No waiting for a reveal day."],
   ["Match, or nothing", "If you picked each other, you can swap numbers. If not, nobody ever knows."],
 ];
@@ -195,7 +195,7 @@ export default function Home() {
         </ol>
         <div className="mt-6 rounded-2xl border border-rose-200 bg-white p-5">
           <h3 className="font-bold text-rose-950">Change your mind anytime. No stress.</h3>
-          <p className="mt-1 text-stone-600">Your picks stay saved until you remove them, so you never have to redo anything. Find someone else interesting? Add them (you can keep up to 3) and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
+          <p className="mt-1 text-stone-600">Your pick stays saved until you change it, so you never have to redo anything. Find someone else interesting? Swap your pick and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
         </div>
       </section>
 

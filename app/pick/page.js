@@ -106,7 +106,7 @@ function AddForm({ full, onAdded }) {
   const validEmail = isLehighEmail(email);
 
   if (full) {
-    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have 3 picks, the most you can keep at once. Remove one if you want to pick someone else.</p>;
+    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have someone picked. Remove them if you want to pick someone else.</p>;
   }
 
   const submit = async (e) => {
@@ -131,8 +131,8 @@ function AddForm({ full, onAdded }) {
         c === "not-yourself" ? "That's your own email."
         : c === "bad-name" ? "Enter their real first and last name."
         : c === "bad-email" ? "Use their @lehigh.edu email, or leave it blank."
-        : c === "full" ? "You already have 3 picks. Remove one first."
-        : c === "limit-week" ? "You've added 3 people this week. Try again in a few days."
+        : c === "full" ? "You already have someone picked. Remove them first."
+        : c === "limit-week" ? "You've changed your pick 3 times this week. Try again in a few days."
         : c === "too-many" ? "That's a lot of changes today. Try again tomorrow."
         : "Something went wrong. Please try again."
       );
@@ -158,7 +158,7 @@ function AddForm({ full, onAdded }) {
         </span>
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Add pick"}</button>
+      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save pick"}</button>
     </form>
   );
 }
@@ -209,7 +209,7 @@ export default function Pick() {
   };
 
   const map = labels();
-  const full = picks.length >= 3;
+  const full = picks.length >= 1;
   const askPush = picks.length > 0 && push.state === "off" && !dismissed;
 
   return (
@@ -233,16 +233,16 @@ export default function Pick() {
 
         <section className={`${card} md:grid md:grid-cols-2 md:gap-0 md:p-0`}>
           <div className="md:p-7">
-            <h1 className="text-xl font-bold">Your picks</h1>
-            <p className="mt-1 text-sm text-stone-600">Pick up to 3 people you&apos;re curious about. It doesn&apos;t have to be a big crush. If one of them picks you too, you both find out right away. If not, nobody ever knows.</p>
+            <h1 className="text-xl font-bold">Your pick</h1>
+            <p className="mt-1 text-sm text-stone-600">Pick someone you&apos;re curious about. It doesn&apos;t have to be a big crush. If they pick you too, you both find out right away. If not, nobody ever knows.</p>
             {picks.length > 0 ? (
               <ul className="mt-3 divide-y divide-rose-100">
                 {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} busy={busy} />)}
               </ul>
             ) : (
-              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Add someone and we&apos;ll keep it between us.</p>
+              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Pick someone and we&apos;ll keep it between us.</p>
             )}
-            <p className="mt-3 text-xs text-stone-500">{picks.length} of 3 used. Only you can see your picks, and nobody can see that you&apos;re on {BRAND}.</p>
+            <p className="mt-3 text-xs text-stone-500">Only you can see this, and nobody can see that you&apos;re on {BRAND}.</p>
             {askPush && (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p className="text-sm font-semibold text-rose-950">Get notified the moment you match?</p>
@@ -255,7 +255,7 @@ export default function Pick() {
             )}
           </div>
           <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
-            <h2 className="text-lg font-bold">Add someone</h2>
+            <h2 className="text-lg font-bold">Pick someone</h2>
             <div className="mt-3"><AddForm full={full} onAdded={added} /></div>
           </div>
         </section>

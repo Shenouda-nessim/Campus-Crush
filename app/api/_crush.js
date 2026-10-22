@@ -27,9 +27,9 @@ export async function isBlockedEither(db, a, b) {
 }
 
 // ---------------- Picks ----------------
-// A student can keep up to 3 people picked at once, and add at most 3 new picks per rolling week, so nobody can
+// A student keeps one person picked at a time, and can change it at most 3 times per rolling week, so nobody can
 // scan the whole campus to see who picked them. Nothing here tells the caller whether a person is a member.
-export const MAX_PICKS = 3;
+export const MAX_PICKS = 1;
 export const PICKS_PER_WEEK = 3;
 
 async function activePicks(db, uid) {
