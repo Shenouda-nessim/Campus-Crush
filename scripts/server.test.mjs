@@ -276,7 +276,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.ok(sent[0].headers["List-Unsubscribe"]);
   assert.ok(!sent[0].html.includes("See how it works"), "note should carry no promo button");
   assert.ok(sent[0].text.includes("https://app.test"), "note links to the site");
-  assert.ok(sent[0].html.includes('href="https://app.test"'), "note links to the site");
+  assert.ok(sent[0].html.includes('href="https://app.test"') && sent[0].html.includes("Join Campus Crush</a>"), "note has a Join link");
   assert.ok(!sent[0].text.includes("hint"), "no hint unless the sender wrote one");
 
   // Another person likes the same target: no second email.
