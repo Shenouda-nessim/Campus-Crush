@@ -16,12 +16,13 @@ export async function POST(req) {
   await purge(db.collection("matches").where("members", "array-contains", uid));
   await purge(db.collection("blocks").where("blocker", "==", uid));
   await purge(db.collection("invites").where("by", "==", uid).where("used", "==", false));
-  // Anyone whose saved crush pointed at this account is simply left waiting again.
-  const pointing = await db.collection("crushes").where("toUid", "==", uid).get();
+  await purge(db.collection("picks").where("from", "==", uid));
+  // Anyone whose saved pick pointed at this account is simply left waiting again.
+  const pointing = await db.collection("picks").where("toUid", "==", uid).get();
   for (const d of pointing.docs) await d.ref.update({ toUid: null });
   for (const [col, id] of [
     ["crushes", uid], ["pushSubs", uid], ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
-    ["limits", `crush_${uid}`], ["limits", `note_week_${uid}`], ["limits", `note_total_${uid}`],
+    ["limits", `crush_${uid}`], ["limits", `pick_week_${uid}`], ["limits", `note_week_${uid}`], ["limits", `note_total_${uid}`],
   ]) {
     await db.collection(col).doc(id).delete();
   }

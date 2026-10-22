@@ -26,12 +26,12 @@ function Inner() {
       ) : state === "done" ? (
         <>
           <h1 className="text-lg font-bold">You&apos;re unsubscribed</h1>
-          <p className="text-sm text-stone-600">We won&apos;t send you notes or reveal reminders from {BRAND} anymore.</p>
+          <p className="text-sm text-stone-600">We won&apos;t send you notes or match alerts from {BRAND} anymore.</p>
         </>
       ) : (
         <>
           <h1 className="text-lg font-bold">Unsubscribe from {BRAND} emails?</h1>
-          <p className="text-sm text-stone-600">You won&apos;t get anonymous notes or reveal reminders. Sign-in codes still work if you ever join.</p>
+          <p className="text-sm text-stone-600">You won&apos;t get anonymous notes or match alerts. Sign-in codes still work if you ever join.</p>
           <button onClick={go} disabled={state === "busy"} className={`${btn} w-full`}>{state === "busy" ? "Working…" : "Unsubscribe"}</button>
         </>
       )}

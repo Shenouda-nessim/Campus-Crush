@@ -97,11 +97,9 @@ export function useStats() {
 // ---------------- The app (all of this talks to the server) ----------------
 export const joinApp = ({ name, phone, invite }) => api("/api/join", { name, phone, invite });
 export const getInvites = () => api("/api/invites", {});
-export const saveCrush = (data) => api("/api/crush", { action: "save", ...data });
-export const crushStatus = () => api("/api/crush", { action: "status" });
-export const turnOffCrush = () => api("/api/crush", { action: "off" });
-export const setRecurring = (value) => api("/api/crush", { action: "recurring", value });
-export const openReveal = () => api("/api/reveal", {});
+export const listPicks = () => api("/api/crush", { action: "list" });
+export const addPick = (data) => api("/api/crush", { action: "add", ...data });
+export const removePick = (id) => api("/api/crush", { action: "remove", id });
 export const getMatch = () => api("/api/match", {});
 export const swapNumbers = () => api("/api/match", { action: "swap" });
 export const blockMatch = () => api("/api/match", { action: "block" });

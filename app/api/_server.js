@@ -187,23 +187,23 @@ export function noteEmail(unsub) {
   return { subject: `Someone on ${BRAND} connected with you`, html, text };
 }
 
-export function revealEmail(unsub) {
+export function matchEmail(unsub) {
   const text = [
-    "Your reveal is ready.",
+    "You have a match.",
     "",
-    `Open ${BRAND} to find out if it's mutual: ${appUrl()}/pick`,
+    `Open ${BRAND} to see who: ${appUrl()}/match`,
     "",
     `Unsubscribe from these emails: ${unsub}`,
   ].join("\n");
   const html = frame({
-    preheader: "Open the app to find out if it's mutual.",
-    label: "Friday reveal",
-    title: "Your reveal is ready",
-    body: "Open the app to find out if it&rsquo;s mutual. Nobody else sees your result.",
-    extra: button(`${appUrl()}/pick`, "Open my reveal"),
-    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from reveal emails.`,
+    preheader: "Open the app to see who.",
+    label: "New match",
+    title: "You have a match",
+    body: "You and someone else picked each other. Open the app to see who. It&rsquo;s open for 48 hours.",
+    extra: button(`${appUrl()}/match`, "See my match"),
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from match emails.`,
   });
-  return { subject: "Your reveal is ready", html, text };
+  return { subject: "You have a match", html, text };
 }
 
 export const unsubHeaders = (unsub) => ({ "List-Unsubscribe": `<${unsub}>` });

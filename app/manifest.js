@@ -5,7 +5,7 @@ export default function manifest() {
   return {
     name: BRAND,
     short_name: BRAND,
-    description: "Pick your crush in secret. It only matches if they picked you too.",
+    description: "Pick people in secret. It only matches if they picked you too.",
     start_url: "/pick",
     display: "standalone",
     background_color: "#f5f1ef",

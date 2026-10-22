@@ -9,9 +9,9 @@ import {
 } from "./firebase";
 
 const steps = [
-  ["Pick someone", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
-  ["Wait for Friday", "Every Friday at 6 PM we check for matches. You get a notification when it’s ready."],
-  ["Match, or nothing", "If you picked each other, you both find out and can swap numbers. If not, nobody ever knows."],
+  ["Pick up to 3 people", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
+  ["Get notified instantly", "The moment someone you picked picks you back, you both get a notification. No waiting for a reveal day."],
+  ["Match, or nothing", "If you picked each other, you can swap numbers. If not, nobody ever knows."],
 ];
 
 const privacy = [
@@ -21,10 +21,10 @@ const privacy = [
 ];
 
 const faqs = [
-  ["How will I know if my crush is on it?", `You won’t, and that’s the point. Nobody can see who’s on ${BRAND}, so there’s no way to check. If they’ve picked you too, you both find out on Friday. If they join later and pick you back, you match then.`],
+  ["How will I know if my crush is on it?", `You won’t, and that’s the point. Nobody can see who’s on ${BRAND}, so there’s no way to check. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
   ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
   ["What is the anonymous note?", `An optional single email to your pick, saying only that someone on ${BRAND} connected with them. It never says who, and they only ever get one.`],
-  ["What happens if we match?", "You both see it on Friday. For 48 hours you can swap numbers, and only if you both agree. Then the match is removed."],
+  ["What happens if we match?", "You both get a notification right away. For 48 hours you can swap numbers, and only if you both agree. Then the match is removed."],
   ["Who can join, and who runs this?", `Lehigh students who are 18 or older, verified with an @lehigh.edu email. ${BRAND} is built by a Lehigh student and is not affiliated with Lehigh University. It’s free.`],
 ];
 
@@ -173,7 +173,7 @@ export default function Home() {
         <div className="text-center lg:text-left">
           <h1 className="text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">Find out if someone at Lehigh is into you too.</h1>
           <p className="mt-4 text-lg text-stone-600 lg:text-xl">
-            Secretly pick someone. If they pick you back, you both find out on Friday. If not, <b className="text-rose-950">nobody ever knows</b>.
+            Secretly pick someone. If they pick you back, you both find out instantly. If not, <b className="text-rose-950">nobody ever knows</b>.
           </p>
           <JoinStat stats={stats} className="mt-5 justify-center lg:justify-start" />
         </div>
@@ -195,7 +195,7 @@ export default function Home() {
         </ol>
         <div className="mt-6 rounded-2xl border border-rose-200 bg-white p-5">
           <h3 className="font-bold text-rose-950">Change your mind anytime. No stress.</h3>
-          <p className="mt-1 text-stone-600">Your pick stays saved every Friday until you change it, so you never have to redo anything. Find someone else interesting? Update your pick and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
+          <p className="mt-1 text-stone-600">Your picks stay saved until you remove them, so you never have to redo anything. Find someone else interesting? Add them (you can keep up to 3) and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
         </div>
       </section>
 

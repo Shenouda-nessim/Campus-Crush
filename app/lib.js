@@ -28,7 +28,7 @@ export function useStored(key, initial) {
 export function Shell({ children, size = "narrow" }) {
   return (
     <div className="min-h-screen bg-rose-100 text-rose-950">
-      <div className={`mx-auto w-full px-4 py-6 ${size === "wide" ? "max-w-md md:max-w-5xl md:px-8 md:py-10" : size === "prose" ? "max-w-md md:max-w-2xl md:py-10" : "max-w-md md:py-10"}`}>
+      <div className={`mx-auto w-full px-4 py-6 ${size === "wide" ? "max-w-md md:max-w-5xl md:px-8 md:py-10" : size === "prose" ? "max-w-md md:max-w-2xl md:py-10" : size === "app" ? "max-w-md md:max-w-4xl md:px-8 md:py-10" : "max-w-md md:py-10"}`}>
         {children}
       </div>
     </div>
@@ -46,15 +46,18 @@ export function Logo({ className = "" }) {
   );
 }
 
-export function Header() {
+export function Header({ children }) {
   const router = useRouter();
   const out = async () => { await logOut(); router.replace("/"); };
   return (
     <header className="mb-5 flex items-center justify-between gap-2">
       <Logo className="text-lg sm:text-xl" />
-      <button onClick={out} className="shrink-0 rounded-full border border-rose-300 bg-white/60 px-3 py-1 text-xs text-rose-700 hover:bg-white">
-        Sign out
-      </button>
+      <div className="flex shrink-0 items-center gap-2">
+        {children}
+        <button onClick={out} className="rounded-full border border-rose-300 bg-white/60 px-3 py-1.5 text-xs text-rose-700 hover:bg-white">
+          Sign out
+        </button>
+      </div>
     </header>
   );
 }

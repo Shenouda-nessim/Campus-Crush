@@ -1,5 +1,5 @@
 import { getAdmin, json, nowMs } from "../_server.js";
-import { expireMatch, purge, settle } from "../_crush.js";
+import { expireMatch, purge } from "../_crush.js";
 
 export const runtime = "nodejs";
 
@@ -19,15 +19,10 @@ export async function GET(req) {
   for (const d of expired.docs) await expireMatch(db, d);
   out.expiredMatches = expired.size;
 
-  // "This Friday only" crushes end after their reveal.
-  const oneShots = await db.collection("crushes").where("recurring", "==", false).where("active", "==", true).get();
-  for (const d of oneShots.docs) await settle(db, d.id, now);
-  out.oneShotCrushes = oneShots.size;
-
   out.expiredCodes = await purge(db.collection("authCodes").where("expiresAt", "<", now));
   out.oldSearchLimits = await purge(db.collection("limits").where("start", "<", now - 100 * 24 * 3600 * 1000));
   // Collections from earlier designs of the app.
   out.legacy = 0;
-  for (const c of ["picks", "swaps", "waiting", "standing"]) out.legacy += await purge(db.collection(c));
+  for (const c of ["swaps", "waiting", "standing"]) out.legacy += await purge(db.collection(c));
   return json(out);
 }

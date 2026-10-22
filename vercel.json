@@ -3,14 +3,6 @@
     {
       "path": "/api/cleanup",
       "schedule": "0 8 * * *"
-    },
-    {
-      "path": "/api/notify",
-      "schedule": "0 22 * * 5"
-    },
-    {
-      "path": "/api/notify",
-      "schedule": "0 23 * * 5"
     }
   ]
 }

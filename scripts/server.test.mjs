@@ -11,7 +11,6 @@ import { connectAuthEmulator, getAuth, signInWithCustomToken } from "firebase/au
 let db, aauth, n = 0;
 const sent = [];
 const T0 = "2026-11-11T17:00:00Z";        // Wednesday noon
-const R1 = Date.parse("2026-11-13T23:00:00Z"); // Friday 6 PM EST
 const after = (ms) => new Date(ms).toISOString();
 const setNow = (iso) => { process.env.TEST_CLOCK_OFFSET = String(Date.parse(iso) - Date.now()); };
 
@@ -46,10 +45,12 @@ async function member(handle, name, phone = "6105550100") {
   return s;
 }
 
-const crush = (s, first, last, extra = {}) => call("crush", "POST", s.token, { action: "save", first, last, ...extra });
-const reveal = (s) => call("reveal", "POST", s.token, {});
+const pick = (s, first, last, extra = {}) => call("crush", "POST", s.token, { action: "add", first, last, ...extra });
+const picksOf = async (s) => (await call("crush", "POST", s.token, { action: "list" })).body.picks;
 const matchOf = (s, body = {}) => call("match", "POST", s.token, body);
-const crushDoc = async (uid) => (await db.collection("crushes").doc(uid).get()).data();
+const pickDocs = async (uid) => (await db.collection("picks").where("from", "==", uid).get()).docs.map((d) => d.data());
+const HOUR = 3600 * 1000;
+const noId = ({ id, ...rest }) => rest;
 
 before(async () => {
   if (!getApps().length) initAdmin({ projectId: "demo-lum" });
@@ -71,12 +72,11 @@ before(async () => {
 });
 
 test("every endpoint needs a signed-in Lehigh student", async () => {
-  for (const r of ["join", "invites", "crush", "reveal", "match", "delete-account"]) {
+  for (const r of ["join", "invites", "crush", "match", "delete-account"]) {
     assert.equal((await call(r, "POST", null, {})).status, 401, r);
     assert.equal((await call(r, "POST", "garbage", {})).status, 401, r);
   }
   assert.equal((await call("cleanup", "GET", null, null)).status, 403);
-  assert.equal((await call("notify", "GET", null, null)).status, 403);
 });
 
 test("joining: open to any student, one personal link credits friends, good name and phone required", async () => {
@@ -115,113 +115,115 @@ test("joining: open to any student, one personal link credits friends, good name
   assert.ok(stats.signups >= 2);
 });
 
-test("saving a crush never reveals whether they're on the app", async () => {
+test("saving a pick never reveals whether they're on the app", async () => {
   const a = await member("u1", "Ann Archer");
   const b = await member("u2", "Bob Baker");
-  const onApp = await crush(a, "Bob", "Baker", { email: "u2@lehigh.edu" });
-  const notOnApp = await crush(a, "Zed", "Nobody", { email: "nobody-here@lehigh.edu" });
-  const nameOnly = await crush(a, "Bob", "Baker");
-  assert.deepEqual(onApp.body, { ok: true, note: null });
-  assert.deepEqual(notOnApp.body, onApp.body);
-  assert.deepEqual(nameOnly.body, onApp.body);
-  assert.equal((await crush(a, "Ann", "Lee", { email: "u1@lehigh.edu" })).body.error, "not-yourself");
-  assert.equal((await crush(a, "Zed", "Nobody", { email: "x@gmail.com" })).body.error, "bad-email");
-  assert.equal((await crush(a, "Zed", "", {})).body.error, "bad-name");
-  assert.equal((await crush(a, "Zed", "Nobody", { note: true })).body.error, "note-needs-email");
-  assert.deepEqual((await call("crush", "POST", a.token, { action: "status" })).body.active, true);
+  const onApp = await pick(a, "Bob", "Baker", { email: "u2@lehigh.edu" });
+  const notOnApp = await pick(a, "Zed", "Nobody", { email: "nobody-here@lehigh.edu" });
+  const nameOnly = await pick(a, "Bob", "Baker");
+  assert.deepEqual(noId(onApp.body), { ok: true, note: null, matched: false });
+  assert.deepEqual(noId(notOnApp.body), noId(onApp.body));
+  assert.deepEqual(noId(nameOnly.body), noId(onApp.body));
+  assert.equal((await pick(a, "Ann", "Lee", { email: "u1@lehigh.edu" })).body.error, "not-yourself");
+  assert.equal((await pick(a, "Zed", "Nobody", { email: "x@gmail.com" })).body.error, "bad-email");
+  assert.equal((await pick(a, "Zed", "", {})).body.error, "bad-name");
+  assert.equal((await pick(a, "Zed", "Nobody", { note: true })).body.error, "note-needs-email");
+  assert.equal((await picksOf(a)).length, 2);   // Bob (twice = once) and Zed
   assert.ok(b);
 });
 
-test("a mutual crush becomes a match only at the Friday reveal", async () => {
+test("a mutual pick becomes a match instantly, and both are told without names", async () => {
   setNow(T0);
+  sent.length = 0;
   const a = await member("u3", "Ann Mutual");
   const b = await member("u4", "Bob Mutual");
-  await crush(a, "Bob", "Mutual", { email: "u4@lehigh.edu" });
-  await crush(b, "Ann", "Mutual", { email: "u3@lehigh.edu" });
-  assert.equal((await reveal(a)).body.matched, false);               // Wednesday: nothing yet
+  assert.equal((await pick(a, "Bob", "Mutual", { email: "u4@lehigh.edu" })).body.matched, false);
   assert.equal((await matchOf(a)).body.match, null);
-
-  setNow(after(R1 + 30 * 60 * 1000));                                  // Friday 6:30 PM
-  assert.equal((await reveal(a)).body.matched, true);
+  assert.equal(sent.length, 0);
+  assert.equal((await pick(b, "Ann", "Mutual", { email: "u3@lehigh.edu" })).body.matched, true);   // no waiting
   const m = (await matchOf(a)).body.match;
   assert.equal(m.partnerName, "Bob Mutual");
   assert.equal((await matchOf(b)).body.match.partnerName, "Ann Mutual");
-  assert.equal(m.expiresAt, R1 + 48 * 3600 * 1000);
+  assert.equal(m.expiresAt, m.createdAt + 48 * HOUR);
+  const to = sent.map((x) => x.to[0]).sort();
+  assert.deepEqual(to, ["u3@lehigh.edu", "u4@lehigh.edu"]);
+  assert.ok(sent.every((x) => x.subject === "You have a match"));
+  assert.ok(sent.every((x) => !/Ann|Bob|Mutual/.test(x.text + x.html)), "the email must not name the match");
 });
 
-test("picking someone after the reveal doesn't match until the next Friday", async () => {
+test("the first person to pick you back is your match; the next one waits until it ends", async () => {
   setNow(T0);
-  const a = await member("u5", "Ann Late");
-  const b = await member("u6", "Bob Late");
-  await crush(a, "Bob", "Late", { email: "u6@lehigh.edu" });
-  setNow(after(R1 + 3600 * 1000));                                       // after reveal 1
-  await crush(b, "Ann", "Late", { email: "u5@lehigh.edu" });           // b picks AFTER the reveal
-  assert.equal((await reveal(a)).body.matched, false);
-  assert.equal((await reveal(b)).body.matched, false);
-  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 1800 * 1000));               // next Friday
-  assert.equal((await reveal(a)).body.matched, true);
-  assert.equal((await matchOf(b)).body.match.partnerName, "Ann Late");
+  const a = await member("u5", "Ann First");
+  const b = await member("u6", "Bob Second");
+  const c = await member("u7", "Cat First");
+  await pick(a, "Bob", "Second", { email: "u6@lehigh.edu" });
+  await pick(a, "Cat", "First", { email: "u7@lehigh.edu" });
+  assert.equal((await pick(c, "Ann", "First", { email: "u5@lehigh.edu" })).body.matched, true);   // Cat is first
+  assert.equal((await pick(b, "Ann", "First", { email: "u5@lehigh.edu" })).body.matched, false);   // Ann already has a match
+  assert.equal((await matchOf(a)).body.match.partnerName, "Cat First");
+  assert.equal((await matchOf(b)).body.match, null);
+
+  setNow(after(Date.parse(T0) + 49 * HOUR));                               // Cat's match ends
+  assert.equal((await matchOf(a)).body.match.partnerName, "Bob Second");  // now Bob's mutual pick counts
+  assert.equal((await picksOf(c)).length, 0);                               // Cat and Ann go back to choosing
 });
 
-test("late match: they didn't pick me last week, but pick me this week", async () => {
+test("a pick on someone who joins later finds them silently, and matches the moment they pick back", async () => {
   setNow(T0);
-  const john = await member("u7", "John Late");
-  const sarah = await member("u8", "Sarah Late");
-  const other = await member("u9", "Olive Other");
-  await crush(john, "Sarah", "Late", { email: "u8@lehigh.edu" });
-  await crush(sarah, "Olive", "Other", { email: "u9@lehigh.edu" });
-  setNow(after(R1 + 1800 * 1000));
-  assert.equal((await reveal(john)).body.matched, false);                // week 1: no match, nobody told anything else
-  await crush(sarah, "John", "Late", { email: "u7@lehigh.edu" });      // week 2: Sarah picks John
-  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 1800 * 1000));
-  assert.equal((await reveal(john)).body.matched, true);                 // John kept Sarah, so it's a match now
-  assert.ok(other);
-});
-
-test("a saved crush on someone who joins later finds them, silently", async () => {
-  setNow(T0);
+  sent.length = 0;
   const x = await member("u10", "Xavi Waiting");
-  await crush(x, "Newbie", "Joiner", { email: "newbie@lehigh.edu" });
-  assert.equal((await crushDoc(x.uid)).toUid, null);                      // nobody to point at yet
+  await pick(x, "Newbie", "Joiner", { email: "newbie@lehigh.edu" });
+  assert.equal((await pickDocs(x.uid))[0].toUid, null);                    // nobody to point at yet
 
   const f = await member("u11", "Finn Founder");
   const code = (await call("invites", "POST", f.token, {})).body.code;
   const nb = await signedIn("newbie");
   assert.equal((await call("join", "POST", nb.token, { name: "Newbie Joiner", phone: "6105550111", invite: code })).status, 200);
-  assert.equal((await crushDoc(x.uid)).toUid, nb.uid);                    // linked quietly, nothing was sent
+  assert.equal((await pickDocs(x.uid))[0].toUid, nb.uid);                  // linked quietly, nothing was sent
   assert.equal(sent.filter((m) => m.to.includes("newbie@lehigh.edu")).length, 0);
 
-  setNow(after(Date.parse(T0) + 3600 * 1000));
-  await crush(nb, "Xavi", "Waiting", { email: "u10@lehigh.edu" });
-  setNow(after(R1 + 1800 * 1000));
-  assert.equal((await reveal(x)).body.matched, true);
+  assert.equal((await pick(nb, "Xavi", "Waiting", { email: "u10@lehigh.edu" })).body.matched, true);
+  assert.equal((await matchOf(x)).body.match.partnerName, "Newbie Joiner");
 });
 
-test("name-only crushes work when the name is unique, and never guess between two people", async () => {
+test("name-only picks work when the name is unique, and never guess between two people", async () => {
   setNow(T0);
   const p = await member("u12", "Pat Unique");
   const q = await member("u13", "Quin Unique");
-  await crush(q, "Pat", "Unique");
-  await crush(p, "Quin", "Unique");
-  setNow(after(R1 + 1800 * 1000));
-  assert.equal((await reveal(p)).body.matched, true);
+  await pick(q, "Pat", "Unique");
+  assert.equal((await pick(p, "Quin", "Unique")).body.matched, true);
 
-  setNow(T0);
   const s1 = await member("u14", "Sam Twin");
   await member("u15", "Sam Twin");
   const r = await member("u16", "Rae Seeker");
-  await crush(r, "Sam", "Twin");
-  assert.equal((await crushDoc(r.uid)).toUid, null);                      // two Sam Twins: not guessed
+  await pick(r, "Sam", "Twin");
+  assert.equal((await pickDocs(r.uid))[0].toUid, null);                    // two Sam Twins: not guessed
   assert.ok(s1);
+});
+
+test("limits: 3 picks at a time, 3 new picks a week, removing frees a slot", async () => {
+  setNow(T0);
+  const a = await member("u36", "Ann Limits");
+  for (const n of ["One", "Two", "Three"]) assert.equal((await pick(a, "Pat", n)).status, 200);
+  assert.equal((await pick(a, "Pat", "Four")).body.error, "full");
+  const ids = await picksOf(a);
+  assert.equal(ids.length, 3);
+  await call("crush", "POST", a.token, { action: "remove", id: ids[0].id });
+  assert.equal((await picksOf(a)).length, 2);
+  assert.equal((await pick(a, "Pat", "Four")).body.error, "limit-week");     // 3 new picks already used this week
+  setNow(after(Date.parse(T0) + 8 * 24 * HOUR));
+  assert.equal((await pick(a, "Pat", "Four")).status, 200);
+  const other = await member("u37", "Bob Other");
+  await call("crush", "POST", other.token, { action: "remove", id: ids[1].id });   // can't remove someone else's pick
+  assert.equal((await picksOf(a)).length, 3);
 });
 
 test("number swap: both must agree, numbers appear only then, and the match expires after 48 hours", async () => {
   setNow(T0);
   const a = await member("u17", "Ann Swap", "6105550001");
   const b = await member("u18", "Bob Swap", "4845550002");
-  await crush(a, "Bob", "Swap", { email: "u18@lehigh.edu" });
-  await crush(b, "Ann", "Swap", { email: "u17@lehigh.edu" });
-  setNow(after(R1 + 3600 * 1000));
+  await pick(a, "Bob", "Swap", { email: "u18@lehigh.edu" });
+  await pick(b, "Ann", "Swap", { email: "u17@lehigh.edu" });
 
   assert.deepEqual((await matchOf(a)).body.swap, { status: "none" });
   assert.deepEqual((await matchOf(a, { action: "swap" })).body.swap, { status: "waiting" });
@@ -232,26 +234,25 @@ test("number swap: both must agree, numbers appear only then, and the match expi
   assert.equal(both.myPhone, "4845550002");
   assert.equal((await matchOf(a)).body.swap.theirPhone, "4845550002");
 
-  setNow(after(R1 + 48 * 3600 * 1000 + 1000));                           // past the window
+  setNow(after(Date.parse(T0) + 48 * HOUR + 1000));                         // past the window
   assert.equal((await matchOf(a)).body.match, null);
   assert.equal((await matchOf(b)).body.match, null);
-  assert.equal((await crushDoc(a.uid)).active, false);                    // both go back to choosing
-  assert.equal((await crushDoc(b.uid)).active, false);
+  assert.equal((await picksOf(a)).length, 0);                               // both go back to choosing
+  assert.equal((await picksOf(b)).length, 0);
 });
 
-test("block ends the match for both, silently", async () => {
+test("block ends the match for both, silently, and they can't match again", async () => {
   setNow(T0);
   const a = await member("u19", "Ann Block");
   const b = await member("u20", "Bob Block");
-  await crush(a, "Bob", "Block", { email: "u20@lehigh.edu" });
-  await crush(b, "Ann", "Block", { email: "u19@lehigh.edu" });
-  setNow(after(R1 + 3600 * 1000));
+  await pick(a, "Bob", "Block", { email: "u20@lehigh.edu" });
+  await pick(b, "Ann", "Block", { email: "u19@lehigh.edu" });
   assert.ok((await matchOf(a)).body.match);
   assert.equal((await matchOf(a, { action: "block" })).status, 200);
   assert.equal((await matchOf(a)).body.match, null);
   assert.equal((await matchOf(b)).body.match, null);
-  const reportee = await member("u21", "Rep Orter");
-  assert.ok(reportee);
+  await pick(a, "Bob", "Block", { email: "u20@lehigh.edu" });
+  assert.equal((await matchOf(a)).body.match, null);                        // blocked, even if both pick again
 });
 
 test("anonymous note: one email per person ever, never names the sender, honors unsubscribe and limits", async () => {
@@ -261,7 +262,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   const b = await member("u23", "Bob Noter");
   const c = await member("u24", "Cat Noter");
 
-  const r = await crush(a, "Tess", "Target", { email: "target@lehigh.edu", note: true });
+  const r = await pick(a, "Tess", "Target", { email: "target@lehigh.edu", note: true });
   assert.equal(r.body.note, "ok");
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].to, ["target@lehigh.edu"]);
@@ -273,11 +274,11 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.ok(!sent[0].text.includes("Join:"), "note should carry no join link");
 
   // Another person likes the same target: no second email.
-  await crush(b, "Tess", "Target", { email: "target@lehigh.edu", note: true });
+  await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true });
   assert.equal(sent.length, 1);
 
   // Same sender, a different person, same week: limited.
-  assert.equal((await crush(a, "Una", "Other", { email: "una@lehigh.edu", note: true })).body.note, "limit-week");
+  assert.equal((await pick(a, "Una", "Other", { email: "una@lehigh.edu", note: true })).body.note, "limit-week");
   assert.equal(sent.length, 1);
 
   // Unsubscribe link from the email works only with its signature.
@@ -287,116 +288,76 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.equal((await call("unsubscribe", "POST", null, { e: u.searchParams.get("e"), s: u.searchParams.get("s") })).status, 200);
 
   // A suppressed address gets nothing, and the sender sees nothing different.
-  const sup = await crush(c, "Tess", "Target", { email: "target@lehigh.edu", note: true });
+  const sup = await pick(c, "Tess", "Target", { email: "target@lehigh.edu", note: true });
   assert.equal(sup.body.note, "ok");
   assert.equal(sent.length, 1);
-  assert.equal((await crush(c, "Kit", "Kat", { email: "x@gmail.com", note: true })).body.error, "bad-email");
+  assert.equal((await pick(c, "Kit", "Kat", { email: "x@gmail.com", note: true })).body.error, "bad-email");
 });
 
-test("Friday reminder emails go out once, only to people with a crush set, and skip unsubscribed", async () => {
-  setNow(T0);
-  const a = await member("u25", "Ann Remind");
-  const b = await member("u26", "Bob Remind");
-  await member("u27", "Cat NoCrush");
-  await crush(a, "Bob", "Remind", { email: "u26@lehigh.edu" });
-  await crush(b, "Ann", "Remind", { email: "u25@lehigh.edu" });
-  setNow(after(R1 + 3600 * 1000));
-  sent.length = 0;
-  const r = await call("notify", "GET", null, null, { authorization: "Bearer secret" });
-  assert.equal(r.status, 200);
-  const to = sent.map((m) => m.to[0]);
-  assert.ok(to.includes("u25@lehigh.edu") && to.includes("u26@lehigh.edu"));
-  assert.ok(!to.includes("u27@lehigh.edu"), "no crush set, no email");
-  assert.ok(sent.every((m) => m.subject === "Your reveal is ready"));
-  const again = await call("notify", "GET", null, null, { authorization: "Bearer secret" });
-  assert.equal(again.body.skipped, "already-sent");
-});
-
-test("deleting an account removes everything, and leaves others' saved crushes waiting", async () => {
+test("deleting an account removes everything, and leaves others' picks waiting", async () => {
   setNow(T0);
   const a = await member("u28", "Ann Delete");
   const b = await member("u29", "Bob Keeper");
-  await crush(b, "Ann", "Delete", { email: "u28@lehigh.edu" });
-  assert.equal((await crushDoc(b.uid)).toUid, a.uid);
+  await pick(b, "Ann", "Delete", { email: "u28@lehigh.edu" });
+  assert.equal((await pickDocs(b.uid))[0].toUid, a.uid);
+  await pick(a, "Bob", "Keeper", { email: "u29@lehigh.edu" });
   const before = (await db.collection("meta").doc("stats").get()).data().signups;
   assert.equal((await call("delete-account", "POST", a.token, {})).status, 200);
-  for (const [c, id] of [["users", a.uid], ["directory", a.uid], ["crushes", a.uid]]) {
+  for (const [c, id] of [["users", a.uid], ["directory", a.uid]]) {
     assert.equal((await db.collection(c).doc(id).get()).exists, false, `${c} gone`);
   }
-  assert.equal((await crushDoc(b.uid)).toUid, null);
+  assert.equal((await pickDocs(a.uid)).length, 0);
+  assert.equal((await db.collection("matches").where("members", "array-contains", a.uid).get()).size, 0);
+  assert.equal((await pickDocs(b.uid))[0].toUid, null);
   assert.equal((await db.collection("meta").doc("stats").get()).data().signups, before - 1);
   await assert.rejects(aauth.getUser(a.uid));
 });
 
-test("cleanup removes expired matches and old-version leftovers only", async () => {
+test("cleanup removes expired matches and old-version leftovers, never picks", async () => {
   setNow(T0);
-  await db.collection("picks").doc("old").set({ a: 1 });
+  const keeper = await member("u38", "Kay Keeper");
+  await pick(keeper, "Zed", "Nobody");
+  await db.collection("swaps").doc("old").set({ a: 1 });
   await db.collection("matches").doc("old_match").set({ members: ["x", "y"], names: {}, expiresAt: Date.parse(T0) - 1000, createdAt: 0, agree: {} });
-  const live = await db.collection("matches").doc("live_match").set({ members: ["p", "q"], names: {}, expiresAt: Date.parse(T0) + 10_000_000, createdAt: 0, agree: {} });
+  await db.collection("matches").doc("live_match").set({ members: ["p", "q"], names: {}, expiresAt: Date.parse(T0) + 10_000_000, createdAt: 0, agree: {} });
   const r = await call("cleanup", "GET", null, null, { authorization: "Bearer secret" });
   assert.equal(r.status, 200);
   assert.equal((await db.collection("matches").doc("old_match").get()).exists, false);
   assert.equal((await db.collection("matches").doc("live_match").get()).exists, true);
-  assert.equal((await db.collection("picks").doc("old").get()).exists, false);
-  assert.ok(live === undefined || live);
+  assert.equal((await db.collection("swaps").doc("old").get()).exists, false);
+  assert.equal((await pickDocs(keeper.uid)).length, 1);
 });
 
-test("recurring: a crush stays every week by default; 'this Friday only' ends after its reveal", async () => {
+test("a crush saved by the old design becomes a pick", async () => {
   setNow(T0);
-  const a = await member("u30", "Ann Weekly");
-  const b = await member("u31", "Bob Weekly");
-  const c = await member("u32", "Cat Oneshot");
-  const d = await member("u33", "Dan Oneshot");
-  await crush(a, "Bob", "Weekly", { email: "u31@lehigh.edu" });                      // default: recurring
-  await crush(b, "Ann", "Weekly", { email: "u30@lehigh.edu" });
-  await crush(c, "Dan", "Oneshot", { email: "u33@lehigh.edu", recurring: false });   // this Friday only
-  await crush(d, "Cat", "Oneshot", { email: "u32@lehigh.edu" });
-  assert.equal((await call("crush", "POST", a.token, { action: "status" })).body.recurring, true);
-  assert.equal((await call("crush", "POST", c.token, { action: "status" })).body.recurring, false);
-
-  setNow(after(R1 + 1800 * 1000));
-  // The one-shot crush still gets its reveal, even though it ends right after.
-  assert.equal((await call("reveal", "POST", c.token, {})).body.eligible, true);
-  assert.equal((await matchOf(c)).body.match.partnerName, "Dan Oneshot");
-  assert.equal((await matchOf(d)).body.match.partnerName, "Cat Oneshot");
-  assert.equal((await crushDoc(c.uid)).active, false);        // ended after the reveal
-  assert.equal((await crushDoc(a.uid)).active, true);         // recurring one carries on
-
-  // Toggling the setting later doesn't restart the crush's clock.
-  const before = (await crushDoc(a.uid)).updatedAt;
-  await call("crush", "POST", a.token, { action: "recurring", value: false });
-  const afterDoc = await crushDoc(a.uid);
-  assert.equal(afterDoc.recurring, false);
-  assert.equal(afterDoc.updatedAt, before);
-
-  // Next Friday: the recurring pair (still saved) matches again; the one-shot pair does not.
-  await call("crush", "POST", a.token, { action: "recurring", value: true });
-  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 1800 * 1000));
-  assert.equal((await reveal(a)).body.matched, true);
-  assert.equal((await reveal(c)).body.matched, false);
+  const a = await member("u39", "Ann Legacy");
+  const b = await member("u40", "Bob Legacy");
+  const { emailHmac, nameHmac } = await import("../app/api/_server.js");
+  await db.collection("crushes").doc(a.uid).set({ active: true, recurring: true, toUid: b.uid, toEmailHash: emailHmac("u40@lehigh.edu"), toNameHash: nameHmac("bob legacy"), updatedAt: 1 });
+  assert.equal((await picksOf(a)).length, 1);
+  assert.equal((await db.collection("crushes").doc(a.uid).get()).exists, false);
+  assert.equal((await pick(b, "Ann", "Legacy", { email: "u39@lehigh.edu" })).body.matched, true);
 });
 
-test("web push: subscribe, get the Friday notification (same for everyone), unsubscribe", async () => {
+test("web push: subscribe, get the instant match notification (names nobody), unsubscribe", async () => {
   setNow(T0);
   process.env.PUSH_DRY_RUN = "1";
   const a = await member("u34", "Ann Pusher");
   const b = await member("u35", "Bob Silent");
-  await crush(a, "Zed", "Nobody");
-  await crush(b, "Zed", "Nobody");
   const sub = { endpoint: "https://push.example/abc", keys: { p256dh: "k", auth: "a" } };
   assert.equal((await call("push", "POST", a.token, { action: "subscribe", subscription: { endpoint: "http://bad", keys: {} } })).status, 400);
   assert.equal((await call("push", "POST", a.token, { action: "subscribe", subscription: sub })).status, 200);
   assert.equal((await call("push", "POST", a.token, { action: "status" })).body.enabled, true);
   assert.equal((await call("push", "POST", b.token, { action: "status" })).body.enabled, false);
 
-  setNow(after(R1 + 7 * 24 * 3600 * 1000 + 3600 * 1000)); // the Friday after the others, so its reminder hasn't run yet
   globalThis.__pushLog = [];
-  const r = await call("notify", "GET", null, null, { authorization: "Bearer secret" });
-  assert.equal(r.status, 200);
-  assert.equal(globalThis.__pushLog.length, 1);                      // only the subscribed person
+  await pick(a, "Bob", "Silent", { email: "u35@lehigh.edu" });
+  assert.equal(globalThis.__pushLog.length, 0);                        // a lone pick tells nobody anything
+  await pick(b, "Ann", "Pusher", { email: "u34@lehigh.edu" });
+  assert.equal(globalThis.__pushLog.length, 1);                        // only the subscribed person
   assert.equal(globalThis.__pushLog[0].endpoint, "https://push.example/abc");
-  assert.equal(globalThis.__pushLog[0].payload.title, "Your reveal is ready");
-  assert.ok(!/match/i.test(globalThis.__pushLog[0].payload.body.replace(/Campus Crush/g, "")), "the notification must not hint at the result");
+  assert.equal(globalThis.__pushLog[0].payload.title, "You have a match");
+  assert.ok(!/Ann|Bob|Pusher|Silent/.test(globalThis.__pushLog[0].payload.body), "the notification must not name the match");
 
   assert.equal((await call("push", "POST", a.token, { action: "unsubscribe" })).status, 200);
   assert.equal((await call("push", "POST", a.token, { action: "status" })).body.enabled, false);

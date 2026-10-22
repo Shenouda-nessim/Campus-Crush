@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import {
-  LEHIGH, allow, appUrl, emailHmac, mailConfigured, nameHmac, noteEmail, nowMs, sendMail, unsubHeaders, unsubUrl,
+  LEHIGH, allow, appUrl, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
+  unsubHeaders, unsubUrl,
 } from "./_server.js";
+import { BRAND } from "../brand.js";
 import { isFullName, nameKey } from "../nameKey.js";
-import { MATCH_WINDOW_MS, lastReveal } from "../schedule.js";
+import { MATCH_WINDOW_MS } from "../schedule.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -24,100 +26,135 @@ export async function isBlockedEither(db, a, b) {
   return x.exists || y.exists;
 }
 
-// ---------------- The crush ----------------
-// Saves (or replaces) someone's crush. Nothing here tells the caller whether the person is a member.
-export async function saveCrush(db, uid, { name, email, recurring = true }) {
-  const now = nowMs();
-  await settle(db, uid, now); // lock in any reveal that already happened before changing anything
-  const key = nameKey(name);
-  const toUid = email ? await memberByEmail(db, email) : await memberByName(db, key);
-  await db.collection("crushes").doc(uid).set({
-    active: true,
-    recurring: recurring !== false, // keep this crush every week until turned off (default), or just this Friday
-    endedAt: null,
-    toUid: toUid && toUid !== uid ? toUid : null,
-    toEmailHash: email ? emailHmac(email) : null,
-    toNameHash: nameHmac(key),
-    updatedAt: now,
-  });
+// ---------------- Picks ----------------
+// A student can keep up to 3 people picked at once, and add at most 3 new picks per rolling week, so nobody can
+// scan the whole campus to see who picked them. Nothing here tells the caller whether a person is a member.
+export const MAX_PICKS = 3;
+export const PICKS_PER_WEEK = 3;
+
+async function activePicks(db, uid) {
+  const snap = await db.collection("picks").where("from", "==", uid).where("active", "==", true).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function turnOffCrush(db, uid) {
-  await settle(db, uid, nowMs());
+// A crush saved by the old one-crush design becomes one pick here.
+async function migrateLegacy(db, uid) {
   const ref = db.collection("crushes").doc(uid);
-  if ((await ref.get()).exists) await ref.update({ active: false, updatedAt: nowMs() });
+  const s = await ref.get();
+  if (!s.exists) return;
+  const d = s.data();
+  if (d.active && d.toNameHash) {
+    await db.collection("picks").doc(`${uid}_legacy`).set({
+      from: uid, toUid: d.toUid || null, toEmailHash: d.toEmailHash || null, toNameHash: d.toNameHash, active: true, createdAt: d.updatedAt || nowMs(),
+    });
+  }
+  await ref.delete();
 }
 
-// When a new student joins, any saved crushes that were waiting for them find them.
+export async function listPicks(db, uid) {
+  await migrateLegacy(db, uid);
+  const picks = (await activePicks(db, uid)).map((p) => ({ id: p.id, createdAt: p.createdAt }));
+  return { picks, max: MAX_PICKS };
+}
+
+export async function addPick(db, uid, { name, email }) {
+  await migrateLegacy(db, uid);
+  const now = nowMs();
+  const key = nameKey(name);
+  const found = email ? await memberByEmail(db, email) : await memberByName(db, key);
+  const toUid = found && found !== uid ? found : null;
+  const toEmailHash = email ? emailHmac(email) : null;
+  const toNameHash = nameHmac(key);
+  const id = `${uid}_${(toEmailHash || toNameHash).slice(0, 32)}`;
+
+  const mine = await activePicks(db, uid);
+  const dup = mine.find((p) => p.id === id || (toUid && p.toUid === toUid) || p.toNameHash === toNameHash);
+  if (dup) return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
+  if (mine.length >= MAX_PICKS) return { error: "full" };
+  if (!(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
+
+  await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now });
+  const matched = !!(await tryMatch(db, uid, now));
+  return { id, matched };
+}
+
+export async function removePick(db, uid, id) {
+  const ref = db.collection("picks").doc(String(id));
+  const s = await ref.get();
+  if (s.exists && s.data().from === uid) await ref.delete();
+}
+
+// When a new student joins, any saved picks that were waiting for them find them.
 export async function linkPending(db, uid, email, name) {
   const key = nameKey(name);
-  const byEmail = await db.collection("crushes").where("toEmailHash", "==", emailHmac(email)).where("toUid", "==", null).get();
-  for (const d of byEmail.docs) if (d.id !== uid) await d.ref.update({ toUid: uid });
+  const byEmail = await db.collection("picks").where("toEmailHash", "==", emailHmac(email)).where("toUid", "==", null).get();
+  for (const d of byEmail.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   if (await memberByName(db, key) === uid) {
-    const byName = await db.collection("crushes").where("toNameHash", "==", nameHmac(key)).where("toEmailHash", "==", null).where("toUid", "==", null).get();
-    for (const d of byName.docs) if (d.id !== uid) await d.ref.update({ toUid: uid });
+    const byName = await db.collection("picks").where("toNameHash", "==", nameHmac(key)).where("toEmailHash", "==", null).where("toUid", "==", null).get();
+    for (const d of byName.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   }
 }
 
-// ---------------- Reveal ----------------
-// If two people have each had the other as their crush since before the last reveal, they matched at that
-// reveal. This creates the match (once) the first time either of them asks, as long as its window is open.
-export async function settle(db, uid, now = nowMs()) {
-  const T = lastReveal(now);
-  const meRef = db.collection("crushes").doc(uid);
-  const me = await meRef.get();
-  if (!me.exists) return null;
-  const d = me.data();
-  const id = await createMatchIfMutual(db, uid, d, T, now);
-  // A "this Friday only" crush ends once its reveal has been processed (the match above is already saved).
-  if (d.active && d.recurring === false && d.updatedAt <= T) await meRef.update({ active: false, endedAt: T });
-  return id;
+// ---------------- Matching ----------------
+// The moment two people have each picked the other, they match (the first mutual pick wins; someone can only
+// have one open match at a time). Both are told right away, with a message that names nobody.
+async function currentMatch(db, uid, now) {
+  const snap = await db.collection("matches").where("members", "array-contains", uid).get();
+  return snap.docs.find((d) => d.data().expiresAt > now) || null;
 }
 
-async function createMatchIfMutual(db, uid, d, T, now) {
-  if (!d.active || !d.toUid || d.updatedAt > T) return null;
-  const other = await db.collection("crushes").doc(d.toUid).get();
-  const o = other.exists ? other.data() : null;
-  if (!o || !o.active || o.toUid !== uid || o.updatedAt > T) return null;
-  if (await isBlockedEither(db, uid, d.toUid)) return null;
-  const expiresAt = T + MATCH_WINDOW_MS;
-  if (now >= expiresAt) return null; // the window already closed
-  const [a, b] = [uid, d.toUid].sort();
-  const ref = db.collection("matches").doc(`${T}_${a}_${b}`);
-  await db.runTransaction(async (tx) => {
+export async function tryMatch(db, uid, now = nowMs()) {
+  if (await currentMatch(db, uid, now)) return null;
+  const mine = (await activePicks(db, uid)).filter((p) => p.toUid).sort((x, y) => x.createdAt - y.createdAt);
+  for (const p of mine) {
+    const back = await db.collection("picks").where("from", "==", p.toUid).where("toUid", "==", uid).where("active", "==", true).limit(1).get();
+    if (back.empty) continue;
+    if (await isBlockedEither(db, uid, p.toUid)) continue;
+    if (await currentMatch(db, p.toUid, now)) continue;
+    return createMatch(db, uid, p.toUid, now);
+  }
+  return null;
+}
+
+async function createMatch(db, x, y, now) {
+  const [a, b] = [x, y].sort();
+  const ref = db.collection("matches").doc(`${a}_${b}`);
+  const created = await db.runTransaction(async (tx) => {
     const [exists, ua, ub] = await Promise.all([tx.get(ref), tx.get(db.collection("users").doc(a)), tx.get(db.collection("users").doc(b))]);
-    if (exists.exists) return;
-    tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: T, expiresAt, agree: {} });
+    if (exists.exists) return false;
+    tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: now, expiresAt: now + MATCH_WINDOW_MS, agree: {} });
+    return true;
   });
+  if (created) await Promise.all([notifyMatch(db, a), notifyMatch(db, b)]);
   return ref.id;
 }
 
-// Does this person have a reveal waiting for them? (Includes a "this Friday only" crush that just ended.)
-export function eligibleThisReveal(crush, now = nowMs()) {
-  const T = lastReveal(now);
-  return !!(crush && crush.updatedAt <= T && (crush.active || crush.endedAt === T));
+async function notifyMatch(db, uid) {
+  try {
+    if (pushConfigured()) await pushToUser(db, uid, { title: "You have a match", body: `Open ${BRAND} to see who.`, url: "/match" });
+    if (!mailConfigured()) return;
+    const email = (await db.collection("users").doc(uid).get()).data()?.email;
+    if (!email || (await db.collection("suppress").doc(emailHmac(email)).get()).exists) return;
+    const unsub = unsubUrl(email);
+    await sendMail({ to: email, ...matchEmail(unsub), headers: unsubHeaders(unsub) });
+  } catch {}
 }
 
-// Switch "keep this crush every week" on or off without restarting the crush's clock.
-export async function setRecurring(db, uid, recurring) {
-  const ref = db.collection("crushes").doc(uid);
-  if ((await ref.get()).exists) await ref.update({ recurring: !!recurring });
+async function dropPicksBetween(db, x, y) {
+  for (const [from, to] of [[x, y], [y, x]]) {
+    const snap = await db.collection("picks").where("from", "==", from).where("toUid", "==", to).get();
+    for (const d of snap.docs) await d.ref.delete();
+  }
 }
 
 export async function expireMatch(db, doc) {
-  const m = doc.data();
-  const [x, y] = m.members;
-  for (const [mine, theirs] of [[x, y], [y, x]]) {
-    const ref = db.collection("crushes").doc(mine);
-    const s = await ref.get();
-    if (s.exists && s.data().toUid === theirs) await ref.update({ active: false });
-  }
+  const [x, y] = doc.data().members;
+  await dropPicksBetween(db, x, y); // both go back to choosing
   await doc.ref.delete();
 }
 
-// The caller's open match, if any. Expired matches are removed (and both crushes turned off) on the way.
+// The caller's open match, if any. Expired matches are removed (and the picks behind them) on the way.
 export async function activeMatch(db, uid, now = nowMs()) {
-  await settle(db, uid, now);
   const snap = await db.collection("matches").where("members", "array-contains", uid).get();
   let found = null;
   for (const doc of snap.docs) {
@@ -127,6 +164,7 @@ export async function activeMatch(db, uid, now = nowMs()) {
     if (await isBlockedEither(db, uid, other)) { await doc.ref.delete(); continue; }
     if (!found || m.createdAt > found.data.createdAt) found = { id: doc.id, ref: doc.ref, data: m, other };
   }
+  if (!found && (await tryMatch(db, uid, now))) return activeMatch(db, uid, now);
   return found;
 }
 
@@ -153,9 +191,8 @@ export async function blockUser(db, uid, target) {
   await db.collection("blocks").doc(`${uid}_${target}`).set({ blocker: uid, blocked: target, createdAt: nowMs() });
   const snap = await db.collection("matches").where("members", "array-contains", uid).get();
   for (const d of snap.docs) if (d.data().members.includes(target)) await d.ref.delete();
-  const mine = db.collection("crushes").doc(uid);
-  const s = await mine.get();
-  if (s.exists && s.data().toUid === target) await mine.update({ active: false });
+  const mine = await db.collection("picks").where("from", "==", uid).where("toUid", "==", target).get();
+  for (const d of mine.docs) await d.ref.delete();
 }
 
 // ---------------- The anonymous note ----------------

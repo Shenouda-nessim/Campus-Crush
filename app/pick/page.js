@@ -1,151 +1,113 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shell, Header, card, btn, ghost, field } from "../lib";
+import { Shell, Header, card, btn, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
 import { BRAND } from "../brand";
-import { lastReveal, nextReveal } from "../schedule";
 import { disablePush, enablePush, pushState } from "../push";
-import { crushStatus, getInvites, isLehighEmail, openReveal, saveCrush, setRecurring, turnOffCrush, useAuth } from "../firebase";
+import { addPick, getInvites, getMatch, isLehighEmail, listPicks, removePick, useAuth } from "../firebase";
 
-const pad = (n) => String(n).padStart(2, "0");
-const fmt = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-const LABEL = "cc_label";
-const seenKey = (t) => `cc_seen_${t}`;
+const LABELS = "cc_labels";
+const DISMISS = "cc_push_dismiss";
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const labels = () => { try { return JSON.parse(read(LABELS) || "{}"); } catch { return {}; } };
 
-function useNow() {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
+// The message friends receive: short, Lehigh-only, with the link right after.
+const INVITE_TEXT = "Lehigh students only. Join:";
 
-function Clock({ ms }) {
-  const left = Math.max(0, ms);
-  const parts = [
-    ["days", Math.floor(left / 864e5)],
-    ["hours", Math.floor((left % 864e5) / 36e5)],
-    ["min", Math.floor((left % 36e5) / 6e4)],
-    ["sec", Math.floor((left % 6e4) / 1e3)],
-  ];
+const ico = { className: "h-5 w-5", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", viewBox: "0 0 24 24", "aria-hidden": true };
+const BellIcon = ({ off }) => (
+  <svg {...ico}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" />{off && <path d="M4 4l16 16" />}</svg>
+);
+const ShareIcon = () => (
+  <svg {...ico}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M19 8v6M16 11h6" /></svg>
+);
+
+function IconButton({ label, onClick, children, dot }) {
   return (
-    <div className="grid grid-cols-4 gap-2">
-      {parts.map(([label, v]) => (
-        <div key={label} className="rounded-xl bg-rose-950 py-3 text-white">
-          <div className="font-mono text-2xl font-bold tabular-nums">{pad(v)}</div>
-          <div className="text-[10px] uppercase tracking-widest text-white/60">{label}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// A simple on/off switch.
-function Switch({ on, onChange, label, hint }) {
-  return (
-    <button type="button" onClick={() => onChange(!on)} className="flex w-full items-start gap-3 rounded-xl border border-rose-200 bg-white p-3 text-left" aria-pressed={on}>
-      <span className={`mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${on ? "bg-pink-500" : "bg-stone-300"}`}>
-        <span className={`h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-5" : ""}`} />
-      </span>
-      <span className="text-sm">
-        <span className="block font-semibold text-rose-950">{label}</span>
-        <span className="block text-xs text-stone-500">{hint}</span>
-      </span>
+    <button onClick={onClick} aria-label={label} title={label} className="relative flex h-9 w-9 items-center justify-center rounded-full border border-rose-300 bg-white/60 text-rose-800 hover:bg-white">
+      {children}
+      {dot && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />}
     </button>
   );
 }
 
-// Turn on phone/computer notifications for the Friday reveal.
-function PushCard() {
+function Toast({ text }) {
+  if (!text) return null;
+  return <div role="status" className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm rounded-xl bg-rose-950 px-4 py-3 text-center text-sm text-white shadow-lg">{text}</div>;
+}
+
+function useToast() {
+  const [text, setText] = useState("");
+  const show = useCallback((t, ms = 3500) => { setText(t); setTimeout(() => setText(""), ms); }, []);
+  return [text, show];
+}
+
+// Notifications: asks nicely after your first pick, and the bell in the header turns them on or off any time.
+function usePush(show) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
   useEffect(() => { pushState().then(setState).catch(() => setState("unavailable")); }, []);
-  if (!state || state === "unavailable") return null;
 
-  const toggle = async () => {
-    setBusy(true); setMsg("");
-    try {
-      if (state === "on") { await disablePush(); setState("off"); }
-      else { await enablePush(); setState("on"); setMsg("Done. We'll notify you when your reveal is ready."); }
-    } catch (e) {
-      if (e?.code === "denied") { setState("blocked"); } else setMsg("We couldn't turn that on. Please try again.");
+  const turnOn = async () => {
+    setBusy(true);
+    try { await enablePush(); setState("on"); show("Notifications on. We'll tell you the moment you match."); }
+    catch (e) {
+      if (e?.code === "denied") setState("blocked");
+      show(e?.code === "denied" ? "Notifications are blocked. Turn them on in your browser or phone settings." : "We couldn't turn that on. Please try again.");
     }
     setBusy(false);
   };
-
-  return (
-    <div className="py-4 first:pt-0">
-      <h2 className="font-bold">Friday notification</h2>
-      {state === "ios-install" && (
-        <p className="mt-1 text-sm text-stone-600">To get a notification on iPhone, first add {BRAND} to your home screen: tap the Share button in Safari, then <b>Add to Home Screen</b>, and open it from there.</p>
-      )}
-      {state === "blocked" && <p className="mt-1 text-sm text-stone-600">Notifications are blocked for this site. Turn them back on in your browser or phone settings, then come back here.</p>}
-      {(state === "on" || state === "off") && (
-        <>
-          <p className="mb-3 mt-1 text-sm text-stone-600">Get a notification on this device when your reveal is ready. It never says what the result is.</p>
-          <button onClick={toggle} disabled={busy} className={state === "on" ? ghost : `${btn} w-full`}>
-            {busy ? "…" : state === "on" ? "Turn notifications off" : "Turn on notifications"}
-          </button>
-        </>
-      )}
-      {msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}
-    </div>
-  );
+  const toggle = async () => {
+    if (!state || state === "unavailable") return show("This browser can't show notifications.");
+    if (state === "ios-install") return show("On iPhone: tap Share, then Add to Home Screen, and open the app from there to get notifications.", 7000);
+    if (state === "blocked") return show("Notifications are blocked. Turn them on in your browser or phone settings.", 6000);
+    if (state === "on") { await disablePush(); setState("off"); show("Notifications off."); }
+    else await turnOn();
+  };
+  return { state, busy, toggle, turnOn };
 }
 
-// The message friends receive: short, Lehigh-only, with the link right after.
-const INVITE_TEXT = `Lehigh students only. Join:`;
-
-function Invites() {
+function useInvite(show) {
   const [inv, setInv] = useState(null);
-  const [copied, setCopied] = useState(false);
   const canShare = typeof navigator !== "undefined" && !!navigator.share;
   useEffect(() => { getInvites().then(setInv).catch(() => setInv(null)); }, []);
-  if (!inv) return null;
-
-  const link = `${window.location.origin}/?invite=${inv.code}`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(`${INVITE_TEXT} ${link}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000); // so you can copy again
-    } catch {}
-  };
-  // On a phone this opens the share sheet (Messages, WhatsApp, Instagram...) so you can send to as many friends as you like.
+  const link = inv ? `${window.location.origin}/?invite=${inv.code}` : "";
+  // On a phone this opens the share sheet (Messages, WhatsApp, Instagram...); on a computer it copies the message.
   const invite = async () => {
-    if (canShare) { try { await navigator.share({ title: BRAND, text: INVITE_TEXT, url: link }); } catch {} }
-    else await copy();
+    if (!inv) return;
+    if (canShare) { try { await navigator.share({ title: BRAND, text: INVITE_TEXT, url: link }); } catch {} return; }
+    try { await navigator.clipboard.writeText(`${INVITE_TEXT} ${link}`); show("Invite link copied. Paste it to your friends."); } catch { show(link, 8000); }
   };
+  return { inv, invite };
+}
 
+function PickRow({ pick, label, onRemove, busy }) {
   return (
-    <div className="py-4 last:pb-0">
-      <h2 className="font-bold">Invite friends</h2>
-      <p className="mt-1 text-sm text-stone-600">Send your link to as many friends as you like. The more people you know on {BRAND}, the better your odds.</p>
-      <button onClick={invite} className={`${btn} mt-3 w-full`}>{canShare ? "Invite friends" : copied ? "Copied ✓" : "Copy invite message"}</button>
-      {canShare && <button onClick={copy} className="mt-2 block w-full text-center text-xs font-semibold text-rose-600 underline">{copied ? "Copied ✓" : "Copy the message instead"}</button>}
-      <div className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">
-        <p>{INVITE_TEXT}</p>
-        <p className="mt-1 break-all font-semibold text-rose-700">{link}</p>
+    <li className="flex items-center gap-3 py-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">{(label || "?").trim()[0]?.toUpperCase()}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}</p>
+        <p className="text-xs text-stone-500">Saved. If they pick you too, you&apos;ll both know right away.</p>
       </div>
-      <p className="mt-3 text-xs text-stone-400">{inv.uses === 0 ? "No one has joined with your link yet." : `${inv.uses} friend${inv.uses === 1 ? "" : "s"} joined with your link.`}</p>
-    </div>
+      <button onClick={() => onRemove(pick.id)} disabled={busy} className="shrink-0 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Remove</button>
+    </li>
   );
 }
 
-function CrushForm({ onSaved, onCancel }) {
+function AddForm({ full, onAdded }) {
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState(false);
-  const [recurring, setRec] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const validEmail = isLehighEmail(email);
+
+  if (full) {
+    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have 3 picks, the most you can keep at once. Remove one if you want to pick someone else.</p>;
+  }
 
   const submit = async (e) => {
     e.preventDefault();
@@ -154,20 +116,23 @@ function CrushForm({ onSaved, onCancel }) {
     setError("");
     setBusy(true);
     try {
-      const r = await saveCrush({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail, recurring });
-      write(LABEL, `${first.trim()} ${last.trim()}`);
+      const r = await addPick({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail });
+      const map = labels(); map[r.id] = `${first.trim()} ${last.trim()}`; write(LABELS, JSON.stringify(map));
       const msg =
-        r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so this one wasn't sent."
+        r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
-        : note ? "Saved. If they haven't had a note before, they'll get yours." : "Saved.";
-      onSaved(msg, recurring);
+        : "Saved.";
+      setFirst(""); setLast(""); setEmail(""); setNote(false);
+      onAdded(msg, r.matched);
     } catch (err) {
       const c = err?.code;
       setError(
         c === "not-yourself" ? "That's your own email."
         : c === "bad-name" ? "Enter their real first and last name."
         : c === "bad-email" ? "Use their @lehigh.edu email, or leave it blank."
+        : c === "full" ? "You already have 3 picks. Remove one first."
+        : c === "limit-week" ? "You've added 3 people this week. Try again in a few days."
         : c === "too-many" ? "That's a lot of changes today. Try again tomorrow."
         : "Something went wrong. Please try again."
       );
@@ -176,33 +141,24 @@ function CrushForm({ onSaved, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} className={`${card} space-y-3`}>
-      <h2 className="text-lg font-bold">Who caught your eye?</h2>
-      <p className="text-sm text-stone-600">Anyone you’d be curious to get to know. It doesn’t have to be a big crush. Only you will ever see this, and nobody learns anything unless you both pick each other.</p>
+    <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="off" className={field} />
         <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="off" className={field} />
       </div>
       <div>
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email (recommended)" autoComplete="off" className={field} />
-        <p className="mt-1 text-xs text-stone-500">It makes sure we find the right person. We only keep a scrambled fingerprint of it.</p>
+        <p className="mt-1 text-xs text-stone-500">Helps us find the right person. We only keep a scrambled fingerprint of it.</p>
       </div>
-      <Switch
-        on={recurring}
-        onChange={setRec}
-        label="Keep them every week"
-        hint={recurring ? "On: stays your pick each Friday until you change it, so if they join later and pick you, you match." : "Off: only counts for the next Friday reveal."}
-      />
       <label className={`flex items-start gap-2 text-sm ${validEmail ? "text-stone-700" : "text-stone-400"}`}>
         <input type="checkbox" checked={note && validEmail} disabled={!validEmail} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
-          Also send them an anonymous note that someone on {BRAND} connected with them.
-          <span className="block text-xs text-stone-500">One short email, ever. It never says who it&apos;s from.</span>
+          Also send them an anonymous note
+          <span className="block text-xs text-stone-500">One short email, ever. It says someone on {BRAND} connected with them, never who.</span>
         </span>
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save"}</button>
-      {onCancel && <button type="button" onClick={onCancel} className={ghost}>Cancel</button>}
+      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Add pick"}</button>
     </form>
   );
 }
@@ -210,14 +166,13 @@ function CrushForm({ onSaved, onCancel }) {
 export default function Pick() {
   const router = useRouter();
   const { user, ready } = useAuth();
-  const now = useNow();
-  const [status, setStatus] = useState(undefined);   // { active, recurring, eligible }
-  const [reveal, setReveal] = useState(null);        // { matched, eligible }
-  const [editing, setEditing] = useState(false);
-  const [info, setInfo] = useState("");
-  const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState(null);        // match | none
-  const [, bump] = useState(0);
+  const [toast, show] = useToast();
+  const push = usePush(show);
+  const { inv, invite } = useInvite(show);
+  const [picks, setPicks] = useState(undefined);
+  const [match, setMatch] = useState(null);
+  const [dismissed, setDismissed] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -225,133 +180,92 @@ export default function Pick() {
     else if (!user.hasProfile) router.replace("/welcome");
   }, [ready, user, router]);
 
+  useEffect(() => { setDismissed(read(DISMISS) === "1"); }, []);
+
+  const refreshMatch = useCallback(() => getMatch().then((r) => setMatch(r.match)).catch(() => {}), []);
   useEffect(() => {
     if (!user?.hasProfile) return;
     let live = true;
-    Promise.all([crushStatus(), openReveal()])
-      .then(([s, r]) => { if (live) { setStatus(s); setReveal(r); } })
-      .catch(() => { if (live) setStatus({ active: false, recurring: true, eligible: false }); });
-    return () => { live = false; };
-  }, [user]);
+    listPicks().then((r) => live && setPicks(r.picks)).catch(() => live && setPicks([]));
+    refreshMatch();
+    // A match can happen at any moment, so check again now and then and whenever you come back to the tab.
+    const t = setInterval(refreshMatch, 15000);
+    const onVis = () => document.visibilityState === "visible" && refreshMatch();
+    document.addEventListener("visibilitychange", onVis);
+    return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
+  }, [user, refreshMatch]);
 
-  const T = lastReveal(now);
-  const label = read(LABEL);
-  const seen = read(seenKey(T));
+  if (!ready || !user?.hasProfile || picks === undefined) return null;
 
-  const openNow = () => {
-    setChecking(true);
-    setTimeout(async () => {
-      let matched = false;
-      try { matched = (await openReveal()).matched; } catch {}
-      write(seenKey(T), matched ? "match" : "none");
-      setResult(matched ? "match" : "none");
-      setChecking(false);
-      bump((n) => n + 1);
-      if (matched) setTimeout(() => router.push("/match"), 2500);
-    }, 2800);
+  const remove = async (id) => {
+    setBusy(true);
+    try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); } catch { show("Something went wrong. Please try again."); }
+    setBusy(false);
+  };
+  const added = async (msg, matched) => {
+    show(msg);
+    try { setPicks((await listPicks()).picks); } catch {}
+    if (matched) refreshMatch();
   };
 
-  const turnOff = async () => {
-    try { await turnOffCrush(); setStatus({ active: false, recurring: true, eligible: false }); setInfo("Turned off."); } catch {}
-  };
-
-  const toggleRecurring = async (value) => {
-    setStatus((s) => ({ ...s, recurring: value }));
-    try { await setRecurring(value); } catch { setStatus((s) => ({ ...s, recurring: !value })); }
-  };
-
-  if (!ready || !user?.hasProfile || status === undefined) return null;
-
-  const readyToOpen = reveal?.eligible && !seen && !result && !checking;
-  const hasMatch = !!reveal?.matched;
-  let top = null;
-  if (checking) {
-    top = (
-      <div className={`${card} pop-in py-10 text-center`}>
-        <div className="text-xs uppercase tracking-widest text-stone-500">Reveal</div>
-        <h2 className="mt-2 animate-pulse text-2xl font-bold">Checking…</h2>
-        <div className="mx-auto mt-6 h-1.5 w-48 overflow-hidden rounded-full bg-rose-100"><div className="fill-bar h-full bg-pink-500" /></div>
-      </div>
-    );
-  } else if (result === "match") {
-    top = (
-      <div className={`${card} pop-in text-center`}>
-        <h2 className="text-3xl font-extrabold text-rose-600">It&apos;s a match!</h2>
-        <p className="mt-1 text-stone-600">You both picked each other.</p>
-        <button onClick={() => router.push("/match")} className={`${btn} mt-4`}>See your match →</button>
-      </div>
-    );
-  } else if (readyToOpen) {
-    top = (
-      <div className={`${card} pop-in py-8 text-center`}>
-        <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">Your reveal is ready</div>
-        <h2 className="mt-2 text-xl font-bold">Find out if it&apos;s mutual</h2>
-        <p className="mt-1 text-sm text-stone-600">Only you will see the result.</p>
-        <button onClick={openNow} className={`${btn} mt-5`}>Open my result</button>
-      </div>
-    );
-  } else if (hasMatch) {
-    top = (
-      <div className={`${card} pop-in text-center`}>
-        <h2 className="text-xl font-bold text-rose-600">You have a match</h2>
-        <p className="mt-1 text-sm text-stone-600">It&apos;s open for a limited time.</p>
-        <button onClick={() => router.push("/match")} className={`${btn} mt-3`}>See your match →</button>
-      </div>
-    );
-  } else if (result === "none" || (seen === "none" && status.active)) {
-    top = (
-      <div className={`${card} pop-in text-center`}>
-        <h2 className="text-xl font-bold">No match this week.</h2>
-        <p className="mt-1 text-rose-800">Nobody ever knows who you picked.</p>
-        <p className="mt-2 text-sm text-stone-500">{status.active && status.recurring ? "Your pick stays saved, so you’re still in the running next Friday." : "Pick someone again whenever you like."}</p>
-      </div>
-    );
-  }
+  const map = labels();
+  const full = picks.length >= 3;
+  const askPush = picks.length > 0 && push.state === "off" && !dismissed;
 
   return (
-    <Shell>
-      <Header />
-      <div className="space-y-4">
-        {top}
+    <Shell size="app">
+      <Toast text={toast} />
+      <Header>
+        <IconButton label={push.state === "on" ? "Notifications on" : "Turn on notifications"} onClick={push.toggle} dot={push.state === "on"}>
+          <BellIcon off={push.state !== "on"} />
+        </IconButton>
+        <IconButton label="Invite friends" onClick={invite}><ShareIcon /></IconButton>
+      </Header>
 
-        {status.active && !editing ? (
-          <section className={`${card} text-center`}>
-            <div className="text-xs uppercase tracking-widest text-stone-500">Your pick</div>
-            <h2 className="mt-1 text-xl font-bold">{label || "Saved"}</h2>
-            <p className="mt-2 rounded-xl bg-pink-50 p-3 text-sm text-rose-800">Only you know. Nobody can see who you picked, or that you’re on {BRAND}.</p>
-            {info && <p className="mt-2 text-sm text-emerald-700">{info}</p>}
-            <div className="mt-3 text-left">
-              <Switch
-                on={status.recurring}
-                onChange={toggleRecurring}
-                label="Keep them every week"
-                hint={status.recurring ? "On: stays your pick each Friday until you change it or turn it off." : "Off: ends after the next reveal."}
-              />
-            </div>
-            <p className="mt-4 text-xs uppercase tracking-widest text-stone-500">Next reveal</p>
-            <p className="mb-2 text-sm text-stone-600">{fmt(nextReveal(now))}</p>
-            <Clock ms={nextReveal(now) - now} />
-            <div className="mt-4 flex gap-2">
-              <button onClick={() => { setEditing(true); setInfo(""); }} className={ghost}>Change</button>
-              <button onClick={turnOff} className={ghost}>Turn off</button>
-            </div>
+      <div className="space-y-4">
+        {match && (
+          <section className="rounded-2xl bg-rose-950 p-6 text-center text-white">
+            <h2 className="text-2xl font-extrabold">You have a match</h2>
+            <p className="mt-1 text-white/70">You both picked each other. It&apos;s open for a limited time.</p>
+            <button onClick={() => router.push("/match")} className="mt-4 rounded-xl bg-white px-6 py-2.5 font-bold text-rose-800 hover:bg-rose-50">See who it is</button>
           </section>
-        ) : (
-          <>
-            {info && !editing && <p className="rounded-xl bg-white p-3 text-center text-sm text-stone-600">{info}</p>}
-            <CrushForm
-              onSaved={(msg, rec) => { setInfo(msg); setEditing(false); setStatus({ active: true, recurring: rec, eligible: false }); }}
-              onCancel={status.active ? () => setEditing(false) : null}
-            />
-          </>
         )}
 
-        <section className={`${card} divide-y divide-rose-100`}>
-          <PushCard />
-          <Invites />
+        <section className={`${card} md:grid md:grid-cols-2 md:gap-0 md:p-0`}>
+          <div className="md:p-7">
+            <h1 className="text-xl font-bold">Your picks</h1>
+            <p className="mt-1 text-sm text-stone-600">Pick up to 3 people you&apos;re curious about. It doesn&apos;t have to be a big crush. If one of them picks you too, you both find out right away. If not, nobody ever knows.</p>
+            {picks.length > 0 ? (
+              <ul className="mt-3 divide-y divide-rose-100">
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} busy={busy} />)}
+              </ul>
+            ) : (
+              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Add someone and we&apos;ll keep it between us.</p>
+            )}
+            <p className="mt-3 text-xs text-stone-500">{picks.length} of 3 used. Only you can see your picks, and nobody can see that you&apos;re on {BRAND}.</p>
+            {askPush && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
+                <p className="text-sm font-semibold text-rose-950">Get notified the moment you match?</p>
+                <p className="mt-0.5 text-xs text-stone-600">It never says who or why, just that there&apos;s news.</p>
+                <div className="mt-2 flex gap-2">
+                  <button onClick={push.turnOn} disabled={push.busy} className={`${btn} !px-4 !py-1.5 text-sm`}>Turn on</button>
+                  <button onClick={() => { write(DISMISS, "1"); setDismissed(true); }} className="rounded-xl px-3 text-sm font-semibold text-stone-500 hover:text-rose-700">Not now</button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
+            <h2 className="text-lg font-bold">Add someone</h2>
+            <div className="mt-3"><AddForm full={full} onAdded={added} /></div>
+          </div>
         </section>
+
+        <p className="text-center text-sm text-stone-500">
+          Know someone who might pick you?{" "}
+          <button onClick={invite} className="font-semibold text-rose-700 underline">Invite friends</button>
+          {inv?.uses > 0 && <span className="text-stone-400"> · {inv.uses} joined with your link</span>}
+        </p>
       </div>
-      <p className="mt-6 text-center text-xs text-stone-400">Reveals are every Friday at 6 PM.</p>
       <DeleteAccount />
     </Shell>
   );
