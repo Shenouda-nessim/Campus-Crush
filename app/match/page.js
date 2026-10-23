@@ -164,7 +164,7 @@ export default function Match() {
             <div className="pop-in space-y-2">
               <div className="rounded-xl bg-rose-50 p-3 text-sm">You: <b>{sw.myPhone}</b></div>
               <div className="rounded-xl bg-rose-100 p-3 text-sm">{first}: <b>{sw.theirPhone}</b></div>
-              <p className="pt-2 text-xl font-extrabold text-rose-600">Now go meet in real life!</p>
+              <p className="pt-2 text-xl font-extrabold text-rose-600">Message them, or meet up.</p>
             </div>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
