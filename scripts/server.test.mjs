@@ -351,6 +351,62 @@ test("anonymous note can carry a short hint, with no links or contact details, s
   assert.ok(!/Hinter|u42/.test(sent[0].html + sent[0].text), "must not hint at the sender by name");
 });
 
+test("event: opt-in entry separate from picks, organizers see names, hand-pick, deadline, cleanup", async () => {
+  const EV0 = "2026-10-25T17:00:00Z"; // before the event closes
+  setNow(EV0);
+  sent.length = 0;
+  const { EVENT } = await import("../app/event/config.js");
+  const a = await member("u43", "Eve Entrant");
+  const b = await member("u44", "Ned Notentered");
+  const org = await member("u45", "Olive Organizer", "6105550199");
+  process.env.EVENT_ADMIN_UIDS = org.uid;
+  const ev = (s, body) => call("event", "POST", s.token, body);
+
+  assert.deepEqual((await ev(a, { action: "status" })).body, { on: true, open: true, entered: false, chosen: false });
+  assert.equal((await ev(a, { action: "enter" })).body.error, "consent-needed");
+  assert.equal((await ev(a, { action: "enter", consent: true })).status, 200);
+  assert.equal((await ev(a, { action: "enter", consent: true })).status, 200);       // entering twice is harmless
+  assert.equal((await ev(a, { action: "status" })).body.entered, true);
+
+  // Picks have nothing to do with it: someone who picks "Dev" privately isn't an entrant, and nobody can list them.
+  await pick(b, "Dev", "Gupta");
+  assert.equal((await db.collection("eventEntries").get()).size, 1);
+
+  // Only organizers see entries; others just learn their own account id.
+  const denied = await ev(a, { action: "admin-list" });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.error, "not-admin");
+  const list = (await ev(org, { action: "admin-list" })).body.entries;
+  assert.deepEqual(list.map((e) => e.name), ["Eve Entrant"]);
+  assert.ok(!JSON.stringify(list).includes("phone"), "the list has names only");
+
+  // Hand-pick: the winner is notified and the organizer sees their contact details.
+  const r = await ev(org, { action: "admin-choose", id: a.uid });
+  assert.equal(r.body.contact.name, "Eve Entrant");
+  assert.equal(r.body.contact.phone, "6105550100");
+  assert.equal((await ev(a, { action: "status" })).body.chosen, true);
+  assert.ok(sent.some((m) => m.to[0] === "u43@lehigh.edu" && m.subject === "You were chosen"));
+  assert.equal((await ev(a, { action: "admin-choose", id: a.uid })).status, 403);   // entrants can't choose
+
+  // Withdraw works, and entries close at the deadline.
+  assert.equal((await ev(a, { action: "withdraw" })).status, 200);
+  assert.equal((await ev(a, { action: "status" })).body.entered, false);
+  setNow(after(EVENT.closesAt + 1000));
+  assert.equal((await ev(a, { action: "status" })).body.open, false);
+  assert.equal((await ev(a, { action: "enter", consent: true })).body.error, "closed");
+
+  // Entries are deleted a week after the event, and with the account.
+  setNow(EV0);
+  await ev(b, { action: "enter", consent: true });
+  assert.equal((await call("delete-account", "POST", b.token, {})).status, 200);
+  assert.equal((await db.collection("eventEntries").doc(b.uid).get()).exists, false);
+  await db.collection("eventEntries").doc("left").set({ name: "x", enteredAt: 1, chosen: false });
+  setNow(after(EVENT.closesAt + 8 * 24 * HOUR));
+  await call("cleanup", "GET", null, null, { authorization: "Bearer secret" });
+  assert.equal((await db.collection("eventEntries").get()).size, 0);
+  setNow(T0);
+});
+
 test("deleting an account removes everything, and leaves others' picks waiting", async () => {
   setNow(T0);
   const a = await member("u28", "Ann Delete");

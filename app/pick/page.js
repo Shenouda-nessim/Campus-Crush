@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
+import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
 import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
@@ -277,6 +278,7 @@ export default function Pick() {
       </Header>
 
       <div className="space-y-4">
+        <EventBanner />
         {match && (
           <section className="rounded-2xl bg-rose-950 p-6 text-center text-white">
             <h2 className="text-2xl font-extrabold">You have a match</h2>

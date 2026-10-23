@@ -97,6 +97,11 @@ export function useStats() {
 // ---------------- The app (all of this talks to the server) ----------------
 export const joinApp = ({ name, phone, invite }) => api("/api/join", { name, phone, invite });
 export const getInvites = () => api("/api/invites", {});
+export const eventStatus = () => api("/api/event", { action: "status" });
+export const eventEnter = () => api("/api/event", { action: "enter", consent: true });
+export const eventWithdraw = () => api("/api/event", { action: "withdraw" });
+export const eventAdminList = () => api("/api/event", { action: "admin-list" });
+export const eventAdminChoose = (id, chosen = true) => api("/api/event", { action: "admin-choose", id, chosen });
 export const listPicks = () => api("/api/crush", { action: "list" });
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });

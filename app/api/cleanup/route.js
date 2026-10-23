@@ -1,5 +1,6 @@
 import { getAdmin, json, nowMs } from "../_server.js";
 import { expireMatch, purge } from "../_crush.js";
+import { EVENT } from "../../event/config.js";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,7 @@ export async function GET(req) {
   for (const d of expired.docs) await expireMatch(db, d);
   out.expiredMatches = expired.size;
 
+  if (now > EVENT.closesAt + EVENT.keepDays * 24 * 3600 * 1000) out.eventEntries = await purge(db.collection("eventEntries"));
   out.expiredCodes = await purge(db.collection("authCodes").where("expiresAt", "<", now));
   out.oldSearchLimits = await purge(db.collection("limits").where("start", "<", now - 100 * 24 * 3600 * 1000));
   // Collections from earlier designs of the app.

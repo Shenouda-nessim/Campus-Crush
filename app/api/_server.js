@@ -203,6 +203,25 @@ export function noteEmail(unsub, hint = "") {
   return { subject: `Someone on ${BRAND} connected with you`, html, text };
 }
 
+export function eventChosenEmail(unsub) {
+  const text = [
+    "You were chosen.",
+    "",
+    `You entered to win a date with Dev R. Gupta on ${BRAND}, and the organizers chose you. We'll reach out to you shortly.`,
+    "",
+    `Questions? campuscrushhhh@gmail.com`,
+    `Unsubscribe from these emails: ${unsub}`,
+  ].join("\n");
+  const html = frame({
+    preheader: "The organizers chose you. We'll reach out shortly.",
+    label: "Event",
+    title: "You were chosen",
+    body: `You entered to win a date with Dev R. Gupta on ${BRAND}, and the organizers chose you. We&rsquo;ll reach out to you shortly.`,
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Questions? campuscrushhhh@gmail.com`,
+  });
+  return { subject: "You were chosen", html, text };
+}
+
 export function matchEmail(unsub) {
   const text = [
     "You have a match.",

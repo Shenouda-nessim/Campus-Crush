@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { JoinStat, Shell, Logo, card, btn, field } from "./lib";
 import { BRAND } from "./brand";
+import { EVENT, eventOpen } from "./event/config";
 import {
   USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth, useStats,
 } from "./firebase";
@@ -38,10 +39,12 @@ export default function Home() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [fromEvent, setFromEvent] = useState(false);
 
   // A friend’s link (?invite=CODE) is remembered until the student finishes joining.
   useEffect(() => {
     try {
+      setFromEvent(new URLSearchParams(window.location.search).get("event") === EVENT.id);
       const c = new URLSearchParams(window.location.search).get("invite");
       if (c) sessionStorage.setItem("cc_invite", c);
     } catch {}
@@ -150,6 +153,7 @@ export default function Home() {
       ) : (
         <form onSubmit={submit} className={`${card} space-y-3 shadow-lg shadow-rose-200/60`}>
           <h2 className="text-lg font-bold">Get started</h2>
+          {fromEvent && eventOpen() && <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-900">Sign up below, then tap <b>Enter</b> on your home screen to be in the running for a date with {EVENT.person}.</p>}
           <p className="text-sm text-stone-600">Enter your Lehigh email. New or returning, it’s the same step. We’ll email you a {USE_CODES ? "6-digit code" : "sign-in link"}.</p>
           <input id="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" autoComplete="email" className={field} />
           {error && <p className="text-sm text-red-600">{error}</p>}
