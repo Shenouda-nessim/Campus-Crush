@@ -69,7 +69,7 @@ export const ghost = "w-full rounded-xl border border-rose-300 bg-white py-2.5 t
 export const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
 // Real numbers only. Below 100 we show a plain trust line instead, so a small launch doesn't look empty.
-export function JoinStat({ stats, className = "", early = "Open to Lehigh students, verified with your @lehigh.edu email" }) {
+export function JoinStat({ stats, className = "" }) {
   const week = stats?.thisWeek || 0;
   const total = stats?.total || 0;
   const text =
