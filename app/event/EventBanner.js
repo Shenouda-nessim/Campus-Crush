@@ -38,15 +38,22 @@ export function EventBanner() {
     setBusy(false);
   };
 
+  // Once entered (and not yet chosen) it is just a quiet line, not a card.
+  if (st.entered && !st.chosen) {
+    return (
+      <p className="px-1 text-xs text-stone-500">
+        You&apos;re entered to win a date with {EVENT.person}. If it&apos;s you, we&apos;ll contact you directly.{" "}
+        <button onClick={withdraw} disabled={busy} className="font-semibold underline hover:text-rose-700">Withdraw</button>
+      </p>
+    );
+  }
+
   return (
     <section className="rounded-2xl border border-rose-200 bg-white px-5 py-4">
-      {st.entered ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold text-rose-950">{st.chosen ? `You were chosen for the date with ${EVENT.person}.` : `You're entered to win a date with ${EVENT.person}.`}</p>
-            <p className="text-xs text-stone-500">{st.chosen ? "We'll reach out to you shortly." : "Someone will be chosen after entries close. If it’s you, we’ll contact you directly."}</p>
-          </div>
-          {!st.chosen && <button onClick={withdraw} disabled={busy} className="text-xs font-semibold text-stone-500 underline hover:text-rose-700">Withdraw</button>}
+      {st.entered && st.chosen ? (
+        <div>
+          <p className="font-semibold text-rose-950">You were chosen for the date with {EVENT.person}.</p>
+          <p className="text-xs text-stone-500">We&apos;ll reach out to you shortly.</p>
         </div>
       ) : confirming ? (
         <div>

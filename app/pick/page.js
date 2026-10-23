@@ -160,6 +160,7 @@ function AddForm({ full, matched, onAdded }) {
     e.preventDefault();
     if (!first.trim() || !last.trim()) return setError("Enter their first and last name.");
     if (email.trim() && !validEmail) return setError("Use their @lehigh.edu email, or leave it blank.");
+    if (note && !validEmail) return setError("Add their Lehigh email to send the anonymous note, or uncheck it.");
     setError("");
     setBusy(true);
     try {
@@ -200,14 +201,15 @@ function AddForm({ full, matched, onAdded }) {
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email (recommended)" autoComplete="off" className={field} />
         <p className="mt-1 text-xs text-stone-500">Helps us find the right person. We only keep a scrambled fingerprint of it.</p>
       </div>
-      <label className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${validEmail ? "border-rose-200 bg-rose-50 text-rose-950" : "border-rose-100 text-stone-400"}`}>
-        <input type="checkbox" checked={note && validEmail} disabled={!validEmail} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
+      <label className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950">
+        <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
           <b>Invite them to {BRAND} with an anonymous note</b>
-          <span className="mt-0.5 block text-xs text-stone-500">{validEmail ? `They get an email: “Someone on ${BRAND} connected with you.” You can add a hint. They never learn who. One email per person, ever.` : "Add their Lehigh email above to send them an anonymous note that someone is interested."}</span>
+          <span className="mt-0.5 block text-xs text-stone-500">They get an email: “Someone on {BRAND} connected with you.” You can add a hint. They never learn who. One email per person, ever.</span>
+          {note && !validEmail && <span className="mt-1 block text-xs font-semibold text-rose-700">Add their Lehigh email above to send it.</span>}
         </span>
       </label>
-      {note && validEmail && (
+      {note && (
         <div>
           <textarea
             value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
