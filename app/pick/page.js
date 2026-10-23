@@ -5,7 +5,7 @@ import { Shell, Header, card, btn, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
-import { addPick, getInvites, getMatch, isLehighEmail, listPicks, removePick, useAuth } from "../firebase";
+import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const DISMISS = "cc_push_dismiss";
@@ -81,6 +81,33 @@ function useInvite(show) {
     try { await navigator.clipboard.writeText(`${INVITE_TEXT} ${link}`); show("Invite link copied. Paste it to your friends."); } catch { show(link, 8000); }
   };
   return { inv, invite };
+}
+
+// Only appears if you have blocked someone. Lets you undo it without cluttering the home screen.
+function Blocked({ show }) {
+  const [list, setList] = useState([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { listBlocks().then((r) => setList(r.blocks)).catch(() => {}); }, []);
+  if (!list.length) return null;
+  const undo = async (b) => {
+    try { await unblockUser(b.id); setList((l) => l.filter((x) => x.id !== b.id)); show(`Unblocked ${b.name}. You could match again if you both pick each other.`, 5000); }
+    catch { show("Something went wrong. Please try again."); }
+  };
+  return (
+    <div className="mt-6 text-center text-xs text-stone-500">
+      <button onClick={() => setOpen(!open)} className="underline">Blocked people ({list.length})</button>
+      {open && (
+        <ul className="mx-auto mt-2 max-w-xs divide-y divide-rose-100 rounded-xl border border-rose-200 bg-white text-left text-sm">
+          {list.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className="truncate text-rose-950">{b.name}</span>
+              <button onClick={() => undo(b)} className="shrink-0 text-xs font-semibold text-rose-700 underline">Unblock</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function PickRow({ pick, label, onRemove, busy }) {
@@ -277,6 +304,7 @@ export default function Pick() {
           {inv?.uses > 0 && <span className="text-stone-400"> · {inv.uses} joined with your link</span>}
         </p>
       </div>
+      <Blocked show={show} />
       <DeleteAccount />
     </Shell>
   );

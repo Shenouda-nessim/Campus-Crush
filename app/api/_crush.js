@@ -187,12 +187,32 @@ export async function swapState(db, match, uid, { agree = false } = {}) {
   return { status: mine ? "waiting" : "none" };
 }
 
-export async function blockUser(db, uid, target) {
-  await db.collection("blocks").doc(`${uid}_${target}`).set({ blocker: uid, blocked: target, createdAt: nowMs() });
+// Ends a match for both people without blocking anyone. They can pick each other again later.
+export async function unmatch(db, match) {
+  const [x, y] = match.data.members;
+  await dropPicksBetween(db, x, y);
+  await match.ref.delete();
+}
+
+// Blocking also ends the match, and they can never match again until the blocker unblocks. The name is kept
+// only so the blocker can see who they blocked.
+export async function blockUser(db, uid, target, name = "") {
+  await db.collection("blocks").doc(`${uid}_${target}`).set({ blocker: uid, blocked: target, name, createdAt: nowMs() });
   const snap = await db.collection("matches").where("members", "array-contains", uid).get();
   for (const d of snap.docs) if (d.data().members.includes(target)) await d.ref.delete();
   const mine = await db.collection("picks").where("from", "==", uid).where("toUid", "==", target).get();
   for (const d of mine.docs) await d.ref.delete();
+}
+
+export async function listBlocks(db, uid) {
+  const snap = await db.collection("blocks").where("blocker", "==", uid).get();
+  return snap.docs.map((d) => ({ id: d.id, name: d.data().name || "Someone", createdAt: d.data().createdAt }));
+}
+
+export async function unblock(db, uid, id) {
+  const ref = db.collection("blocks").doc(String(id));
+  const s = await ref.get();
+  if (s.exists && s.data().blocker === uid) await ref.delete();
 }
 
 // ---------------- The anonymous note ----------------

@@ -1,5 +1,5 @@
 import { json, nowMs, requireStudent } from "../_server.js";
-import { activeMatch, blockUser, swapState } from "../_crush.js";
+import { activeMatch, blockUser, listBlocks, swapState, unblock, unmatch } from "../_crush.js";
 
 export const runtime = "nodejs";
 
@@ -11,11 +11,21 @@ export async function POST(req) {
   let body = {};
   try { body = await req.json(); } catch {}
 
+  if (body.action === "blocks") return json({ blocks: await listBlocks(db, me.uid) });
+  if (body.action === "unblock") {
+    await unblock(db, me.uid, body.id);
+    return json({ ok: true });
+  }
+
   const match = await activeMatch(db, me.uid, nowMs());
   if (!match) return json({ match: null });
 
+  if (body.action === "unmatch") {
+    await unmatch(db, match);
+    return json({ ok: true, match: null });
+  }
   if (body.action === "block") {
-    await blockUser(db, me.uid, match.other);
+    await blockUser(db, me.uid, match.other, match.data.names[match.other] || "");
     return json({ ok: true, match: null });
   }
   if (body.action === "report") {

@@ -245,18 +245,40 @@ test("number swap: both must agree, numbers appear only then, and the match expi
   assert.equal((await picksOf(b)).length, 0);
 });
 
-test("block ends the match for both, silently, and they can't match again", async () => {
+test("unmatch ends the match without blocking; block ends it for good until the blocker unblocks", async () => {
   setNow(T0);
   const a = await member("u19", "Ann Block");
   const b = await member("u20", "Bob Block");
   await pick(a, "Bob", "Block", { email: "u20@lehigh.edu" });
   await pick(b, "Ann", "Block", { email: "u19@lehigh.edu" });
   assert.ok((await matchOf(a)).body.match);
+
+  // Unmatch: ends for both, nobody is blocked, they can match again later.
+  assert.equal((await matchOf(a, { action: "unmatch" })).status, 200);
+  assert.equal((await matchOf(a)).body.match, null);
+  assert.equal((await matchOf(b)).body.match, null);
+  assert.deepEqual((await matchOf(a, { action: "blocks" })).body.blocks, []);
+  await pick(a, "Bob", "Block", { email: "u20@lehigh.edu" });
+  assert.equal((await pick(b, "Ann", "Block", { email: "u19@lehigh.edu" })).body.matched, true);
+
+  // Block: ends it and keeps them apart, even if both pick again.
   assert.equal((await matchOf(a, { action: "block" })).status, 200);
   assert.equal((await matchOf(a)).body.match, null);
   assert.equal((await matchOf(b)).body.match, null);
+  const blocks = (await matchOf(a, { action: "blocks" })).body.blocks;
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].name, "Bob Block");
+  assert.deepEqual((await matchOf(b, { action: "blocks" })).body.blocks, []);   // the blocked person sees nothing
   await pick(a, "Bob", "Block", { email: "u20@lehigh.edu" });
-  assert.equal((await matchOf(a)).body.match, null);                        // blocked, even if both pick again
+  await pick(b, "Ann", "Block", { email: "u19@lehigh.edu" });
+  assert.equal((await matchOf(a)).body.match, null);
+
+  // Only the blocker can unblock. After that they can match again.
+  await matchOf(b, { action: "unblock", id: blocks[0].id });
+  assert.equal((await matchOf(a, { action: "blocks" })).body.blocks.length, 1);
+  await matchOf(a, { action: "unblock", id: blocks[0].id });
+  assert.deepEqual((await matchOf(a, { action: "blocks" })).body.blocks, []);
+  assert.ok((await matchOf(a)).body.match);
 });
 
 test("anonymous note: one email per person ever, never names the sender, honors unsubscribe and limits", async () => {

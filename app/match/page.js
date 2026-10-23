@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, ghost, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
-import { blockMatch, getMatch, reportMatch, swapNumbers, useAuth } from "../firebase";
+import { blockMatch, getMatch, reportMatch, swapNumbers, unmatchMatch, useAuth } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -29,7 +29,7 @@ function Countdown({ expiresAt, total }) {
 }
 
 function Safety({ first, onBlocked }) {
-  const [mode, setMode] = useState(null); // block | report | done
+  const [mode, setMode] = useState(null); // unmatch | block | report | done
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +37,10 @@ function Safety({ first, onBlocked }) {
   const block = async () => {
     setBusy(true); setError("");
     try { await blockMatch(); onBlocked(); } catch { setError("Something went wrong. Please try again."); setBusy(false); }
+  };
+  const unmatch = async () => {
+    setBusy(true); setError("");
+    try { await unmatchMatch(); onBlocked(); } catch { setError("Something went wrong. Please try again."); setBusy(false); }
   };
   const report = async (e) => {
     e.preventDefault();
@@ -50,18 +54,30 @@ function Safety({ first, onBlocked }) {
     <section className="text-center text-xs text-stone-500">
       {mode === null && (
         <div className="flex justify-center gap-4">
-          <button onClick={() => setMode("block")} className="underline">Unmatch and block</button>
+          <button onClick={() => setMode("unmatch")} className="underline">Unmatch</button>
+          <button onClick={() => setMode("block")} className="underline">Block</button>
           <button onClick={() => setMode("report")} className="underline">Report</button>
+        </div>
+      )}
+      {mode === "unmatch" && (
+        <div className={`${card} text-sm`}>
+          <p className="font-semibold text-rose-950">Unmatch {first}?</p>
+          <p className="mt-1 text-stone-600">The match ends for both of you. {first} isn&apos;t told why. You aren&apos;t blocked from each other, so you could match again if you both pick each other later.</p>
+          {error && <p className="mt-2 text-red-600">{error}</p>}
+          <div className="mt-3 flex gap-2">
+            <button onClick={() => setMode(null)} className={ghost}>Cancel</button>
+            <button onClick={unmatch} disabled={busy} className="w-full rounded-xl bg-rose-950 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "…" : "Unmatch"}</button>
+          </div>
         </div>
       )}
       {mode === "block" && (
         <div className={`${card} text-sm`}>
-          <p className="font-semibold text-rose-950">Unmatch {first}?</p>
-          <p className="mt-1 text-stone-600">The match ends. {first} isn&apos;t told, and you won&apos;t match again.</p>
+          <p className="font-semibold text-rose-950">Block {first}?</p>
+          <p className="mt-1 text-stone-600">The match ends and you won&apos;t match with {first} again. {first} isn&apos;t told. You can unblock them any time from the bottom of your home screen.</p>
           {error && <p className="mt-2 text-red-600">{error}</p>}
           <div className="mt-3 flex gap-2">
             <button onClick={() => setMode(null)} className={ghost}>Cancel</button>
-            <button onClick={block} disabled={busy} className="w-full rounded-xl bg-rose-950 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "…" : "Unmatch and block"}</button>
+            <button onClick={block} disabled={busy} className="w-full rounded-xl bg-rose-950 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "…" : "Block"}</button>
           </div>
         </div>
       )}
@@ -77,7 +93,7 @@ function Safety({ first, onBlocked }) {
           </div>
         </form>
       )}
-      {mode === "done" && <p className="text-sm text-stone-600">Thanks. We&apos;ll look into it. You can still unmatch and block anytime.</p>}
+      {mode === "done" && <p className="text-sm text-stone-600">Thanks. We&apos;ll look into it. You can still unmatch or block anytime.</p>}
       <p className="mt-3 text-[11px] text-stone-400">Meet in a public place and tell a friend where you&apos;re going.</p>
     </section>
   );
