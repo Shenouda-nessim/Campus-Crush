@@ -89,26 +89,34 @@ export const unsubUrl = (email) => `${appUrl()}/unsubscribe?e=${b64(email)}&s=${
 const smtpCreds = () => ({ user: (process.env.SMTP_USER || "").trim(), pass: (process.env.SMTP_PASS || "").replace(/\s+/g, "") });
 // Free option: a dedicated Gmail account (SMTP_USER + SMTP_PASS = an app password).
 // Better long-term: your own domain with Resend (RESEND_API_KEY + MAIL_FROM).
-export async function sendMail({ to, subject, html, text, headers }) {
-  // Your own domain (Resend) is used whenever it is set up; the Gmail account is the fallback.
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.MAIL_FROM;
-  if (key && from) {
-    const res = await fetch(process.env.RESEND_API_URL || "https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, text, headers }),
-    });
-    if (!res.ok) throw new Error(`mail-failed:${res.status}`);
-    return;
-  }
+async function sendViaResend({ to, subject, html, text, headers }) {
+  const res = await fetch(process.env.RESEND_API_URL || "https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: process.env.MAIL_FROM, to: [to], subject, html, text, headers }),
+  });
+  if (!res.ok) throw new Error(`mail-failed:${res.status}`);
+}
+
+async function sendViaGmail({ to, subject, html, text, headers }) {
   const { user, pass } = smtpCreds();
-  if (!user || !pass) throw new Error("not-configured");
   const transport = nodemailer.createTransport({
     host: process.env.SMTP_HOST || "smtp.gmail.com", port: 465, secure: true,
     auth: { user, pass },
   });
   await transport.sendMail({ from: `"${BRAND}" <${user}>`, to, subject, html, text, headers });
+}
+
+// Your own domain (Resend) is used whenever it is set up. If it ever fails, the Gmail account is the backup.
+export async function sendMail(message) {
+  const { user, pass } = smtpCreds();
+  const gmail = !!(user && pass);
+  if (process.env.RESEND_API_KEY && process.env.MAIL_FROM) {
+    try { return await sendViaResend(message); }
+    catch (e) { if (!gmail) throw e; }
+  }
+  if (!gmail) throw new Error("not-configured");
+  return sendViaGmail(message);
 }
 
 export const mailConfigured = () => {
