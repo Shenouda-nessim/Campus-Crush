@@ -13,6 +13,7 @@ const steps = [
   ["Pick up to 5 people", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
   ["Get notified instantly", "The moment someone you picked picks you back, you both get a notification. No waiting for a reveal day."],
   ["Match, or nothing", "If you picked each other, you can swap numbers. If not, nobody ever knows."],
+  ["Change your mind anytime", `Your picks stay saved until you change them. If someone you picked isn’t on ${BRAND} yet, your pick waits for them, and the day they join and pick you back, you match.`],
 ];
 
 const privacy = [
@@ -197,10 +198,21 @@ export default function Home() {
             </li>
           ))}
         </ol>
-        <div className="mt-6 rounded-2xl border border-rose-200 bg-white p-5">
-          <h3 className="font-bold text-rose-950">Change your mind anytime. No stress.</h3>
-          <p className="mt-1 text-stone-600">Your picks stay saved until you change them, so you never have to redo anything. Find someone else interesting? Add them (you can keep up to 5) and you’re done. If the person you picked isn’t on {BRAND} yet, they’re waiting for them. The day they join and pick you back, you match.</p>
+      </section>
+
+      <section className="mx-auto mt-20 max-w-3xl">
+        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Let them know someone’s interested</h2>
+        <p className="mt-3 text-stone-600">Not sure they’re on {BRAND}? Add their Lehigh email when you pick them, and we’ll send them a short anonymous note. They’ll never know it’s you.</p>
+        <div className="mt-5 rounded-2xl border border-rose-200 bg-white p-5">
+          <p className="text-xs font-bold uppercase tracking-widest text-rose-600">What they receive</p>
+          <p className="mt-2 font-semibold text-rose-950">Someone on {BRAND} connected with you</p>
+          <p className="mt-1 text-sm text-stone-600">We can’t tell you who, and nobody ever will unless you both pick each other.</p>
+          <p className="mt-3 rounded-lg bg-rose-50 p-3 text-rose-950">
+            <span className="block text-[11px] font-bold uppercase tracking-widest text-stone-500">Their hint (optional)</span>
+            “We have the same 9am class”
+          </p>
         </div>
+        <p className="mt-3 text-sm text-stone-500">You can add a short hint if you like. Each person gets one note, ever, with an unsubscribe link.</p>
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">

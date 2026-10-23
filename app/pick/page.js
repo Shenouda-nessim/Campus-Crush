@@ -199,11 +199,11 @@ function AddForm({ full, matched, onAdded }) {
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email (recommended)" autoComplete="off" className={field} />
         <p className="mt-1 text-xs text-stone-500">Helps us find the right person. We only keep a scrambled fingerprint of it.</p>
       </div>
-      <label className={`flex items-start gap-2 text-sm ${validEmail ? "text-stone-700" : "text-stone-400"}`}>
+      <label className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${validEmail ? "border-rose-200 bg-rose-50 text-rose-950" : "border-rose-100 text-stone-400"}`}>
         <input type="checkbox" checked={note && validEmail} disabled={!validEmail} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
-          Also send them an anonymous note
-          <span className="block text-xs text-stone-500">One short email, ever. It says someone on {BRAND} connected with them, never who.</span>
+          <b>Invite them to {BRAND} with an anonymous note</b>
+          <span className="mt-0.5 block text-xs text-stone-500">{validEmail ? `They get an email: “Someone on ${BRAND} connected with you.” You can add a hint. They never learn who. One email per person, ever.` : "Add their Lehigh email above to send them an anonymous note that someone is interested."}</span>
         </span>
       </label>
       {note && validEmail && (
