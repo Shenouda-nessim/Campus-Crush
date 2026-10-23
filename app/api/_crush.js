@@ -27,15 +27,17 @@ export async function isBlockedEither(db, a, b) {
 }
 
 // ---------------- Picks ----------------
-// A student keeps one person picked at a time, and can change it at most 3 times per rolling week, so nobody can
-// scan the whole campus to see who picked them. Nothing here tells the caller whether a person is a member.
-export const MAX_PICKS = 1;
-export const PICKS_PER_WEEK = 3;
+// A student can keep up to 5 people picked, and add at most 7 new picks per rolling week, so nobody can scan the
+// whole campus to see who picked them. While someone is matched their other picks are put on hold (nothing can match
+// them, nobody is told), and they can add each one back, with one tap, once the match is over. Nothing here tells the caller whether a person is a member.
+export const MAX_PICKS = 5;
+export const PICKS_PER_WEEK = 7;
 
-async function activePicks(db, uid) {
-  const snap = await db.collection("picks").where("from", "==", uid).where("active", "==", true).get();
+async function allPicks(db, uid) {
+  const snap = await db.collection("picks").where("from", "==", uid).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
+const activePicks = async (db, uid) => (await allPicks(db, uid)).filter((p) => p.active);
 
 // A crush saved by the old one-crush design becomes one pick here.
 async function migrateLegacy(db, uid) {
@@ -53,7 +55,7 @@ async function migrateLegacy(db, uid) {
 
 export async function listPicks(db, uid) {
   await migrateLegacy(db, uid);
-  const picks = (await activePicks(db, uid)).map((p) => ({ id: p.id, createdAt: p.createdAt }));
+  const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt).map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active }));
   return { picks, max: MAX_PICKS };
 }
 
@@ -67,7 +69,8 @@ export async function addPick(db, uid, { name, email }) {
   const toNameHash = nameHmac(key);
   const id = `${uid}_${(toEmailHash || toNameHash).slice(0, 32)}`;
 
-  const mine = await activePicks(db, uid);
+  if (await currentMatch(db, uid, now)) return { error: "matched" };
+  const mine = await allPicks(db, uid); // held picks still count toward the limit and the duplicate check
   const dup = mine.find((p) => p.id === id || (toUid && p.toUid === toUid) || p.toNameHash === toNameHash);
   if (dup) return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
   if (mine.length >= MAX_PICKS) return { error: "full" };
@@ -76,6 +79,17 @@ export async function addPick(db, uid, { name, email }) {
   await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now });
   const matched = !!(await tryMatch(db, uid, now));
   return { id, matched };
+}
+
+// Adds a held pick back after a match has ended. It can match right away if they still have you picked.
+export async function resumePick(db, uid, id) {
+  const now = nowMs();
+  if (await currentMatch(db, uid, now)) return { error: "matched" };
+  const ref = db.collection("picks").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().from !== uid) return { error: "not-found" };
+  if (!s.data().active) await ref.update({ active: true });
+  return { matched: !!(await tryMatch(db, uid, now)) };
 }
 
 export async function removePick(db, uid, id) {
@@ -125,8 +139,16 @@ async function createMatch(db, x, y, now) {
     tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: now, expiresAt: now + MATCH_WINDOW_MS, agree: {} });
     return true;
   });
-  if (created) await Promise.all([notifyMatch(db, a), notifyMatch(db, b)]);
+  if (created) {
+    await Promise.all([holdOtherPicks(db, a, b), holdOtherPicks(db, b, a)]);
+    await Promise.all([notifyMatch(db, a), notifyMatch(db, b)]);
+  }
   return ref.id;
+}
+
+// Puts a matched person's other picks on hold. Nobody is told, and they can be added back once the match ends.
+async function holdOtherPicks(db, uid, partner) {
+  for (const p of await activePicks(db, uid)) if (p.toUid !== partner) await db.collection("picks").doc(p.id).update({ active: false });
 }
 
 async function notifyMatch(db, uid) {

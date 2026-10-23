@@ -5,7 +5,7 @@ import { Shell, Header, card, btn, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
-import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, unblockUser, useAuth } from "../firebase";
+import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const DISMISS = "cc_push_dismiss";
@@ -110,20 +110,21 @@ function Blocked({ show }) {
   );
 }
 
-function PickRow({ pick, label, onRemove, busy }) {
+function PickRow({ pick, label, onRemove, onResume, matched, busy }) {
   return (
     <li className="flex items-center gap-3 py-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">{(label || "?").trim()[0]?.toUpperCase()}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}</p>
-        <p className="text-xs text-stone-500">Saved. If they pick you too, you&apos;ll both know right away.</p>
+        <p className="text-xs text-stone-500">{pick.paused ? (matched ? "On hold while you're matched." : "On hold since your match.") : "Saved. If they pick you too, you'll both know right away."}</p>
       </div>
+      {pick.paused && !matched && <button onClick={() => onResume(pick.id)} disabled={busy} className="shrink-0 rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">Add back</button>}
       <button onClick={() => onRemove(pick.id)} disabled={busy} className="shrink-0 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Remove</button>
     </li>
   );
 }
 
-function AddForm({ full, onAdded }) {
+function AddForm({ full, matched, onAdded }) {
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
   const [email, setEmail] = useState("");
@@ -133,8 +134,11 @@ function AddForm({ full, onAdded }) {
   const [error, setError] = useState("");
   const validEmail = isLehighEmail(email);
 
+  if (matched) {
+    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You&apos;re matched. You can add new picks when this match ends. Your other picks are on hold until then.</p>;
+  }
   if (full) {
-    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have someone picked. Remove them if you want to pick someone else.</p>;
+    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have 5 picks, the most you can keep at once. Remove one if you want to pick someone else.</p>;
   }
 
   const submit = async (e) => {
@@ -160,8 +164,9 @@ function AddForm({ full, onAdded }) {
         : c === "bad-name" ? "Enter their real first and last name."
         : c === "bad-email" ? "Use their @lehigh.edu email, or leave it blank."
         : c === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less."
-        : c === "full" ? "You already have someone picked. Remove them first."
-        : c === "limit-week" ? "You've changed your pick 3 times this week. Try again in a few days."
+        : c === "matched" ? "You're matched right now. You can add picks when the match ends."
+        : c === "full" ? "You already have 5 picks. Remove one first."
+        : c === "limit-week" ? "You've added 7 people this week. Try again in a few days."
         : c === "too-many" ? "That's a lot of changes today. Try again tomorrow."
         : "Something went wrong. Please try again."
       );
@@ -240,6 +245,15 @@ export default function Pick() {
     try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
+  const resume = async (id) => {
+    setBusy(true);
+    try {
+      const r = await resumePick(id);
+      setPicks((await listPicks()).picks);
+      if (r.matched) refreshMatch(); else show("Added back.");
+    } catch { show("Something went wrong. Please try again."); }
+    setBusy(false);
+  };
   const added = async (msg, matched) => {
     show(msg);
     try { setPicks((await listPicks()).picks); } catch {}
@@ -247,7 +261,9 @@ export default function Pick() {
   };
 
   const map = labels();
-  const full = picks.length >= 1;
+  const full = picks.length >= 5;
+  const matched = !!match;
+  const held = picks.filter((p) => p.paused).length;
   const askPush = picks.length > 0 && (push.state === "off" || push.state === "ios-install") && !dismissed;
 
   return (
@@ -271,16 +287,17 @@ export default function Pick() {
 
         <section className={`${card} md:grid md:grid-cols-2 md:gap-0 md:p-0`}>
           <div className="md:p-7">
-            <h1 className="text-xl font-bold">Your pick</h1>
-            <p className="mt-1 text-sm text-stone-600">Pick someone you&apos;re curious about. It doesn&apos;t have to be a big crush. If they pick you too, you both find out right away. If not, nobody ever knows.</p>
+            <h1 className="text-xl font-bold">Your picks</h1>
+            <p className="mt-1 text-sm text-stone-600">Pick up to 5 people you&apos;re curious about. It doesn&apos;t have to be a big crush. If one of them picks you back, you both find out right away. If not, nobody ever knows.</p>
             {picks.length > 0 ? (
               <ul className="mt-3 divide-y divide-rose-100">
-                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} busy={busy} />)}
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} onResume={resume} matched={matched} busy={busy} />)}
               </ul>
             ) : (
               <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Pick someone and we&apos;ll keep it between us.</p>
             )}
-            <p className="mt-3 text-xs text-stone-500">Only you can see this, and nobody can see that you&apos;re on {BRAND}.</p>
+            {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
+            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back is your match, and your other picks go on hold until it ends. Only you can see your picks, and nobody can see that you&apos;re on {BRAND}.</p>
             {askPush && (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p className="text-sm font-semibold text-rose-950">Want to know the moment you match?</p>
@@ -298,7 +315,7 @@ export default function Pick() {
           </div>
           <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
             <h2 className="text-lg font-bold">Pick someone</h2>
-            <div className="mt-3"><AddForm full={full} onAdded={added} /></div>
+            <div className="mt-3"><AddForm full={full} matched={matched} onAdded={added} /></div>
           </div>
         </section>
 

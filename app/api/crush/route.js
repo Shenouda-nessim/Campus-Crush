@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, cleanHint, listPicks, removePick, sendAnonymousNote } from "../_crush.js";
+import { addPick, cleanHint, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const DAY = 24 * 60 * 60 * 1000;
 const NAME_PART = /^[\p{L}][\p{L}'’.\-]*$/u;
 
-// Your pick (one person at a time). Replies never say whether a person is a member of the app.
+// Your picks (up to 5 people). Replies never say whether a person is a member of the app.
 export async function POST(req) {
   let me;
   try { me = await requireStudent(req); } catch (r) { return r; }
@@ -18,6 +18,12 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "bad-request" }, 400); }
 
   if (body?.action === "list") return json(await listPicks(db, me.uid));
+
+  if (body?.action === "resume") {
+    const r = await resumePick(db, me.uid, body.id);
+    if (r.error) return json({ error: r.error }, 400);
+    return json({ ok: true, matched: r.matched });
+  }
 
   if (body?.action === "remove") {
     await removePick(db, me.uid, body.id);
