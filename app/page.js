@@ -10,7 +10,7 @@ import {
 } from "./firebase";
 
 const steps = [
-  ["Pick up to 5 people", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about. It doesn’t have to be a big crush."],
+  ["Pick up to 5 people", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about."],
   ["Get notified instantly", "The moment someone you picked picks you back, you both get a notification. No waiting for a reveal day."],
   ["Match, or nothing", "If you picked each other, you can swap numbers. If not, nobody ever knows."],
   ["Change your mind anytime", `Your picks stay saved until you change them. If someone you picked isn’t on ${BRAND} yet, your pick waits for them, and the day they join and pick you back, you match.`],
