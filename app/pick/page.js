@@ -150,7 +150,7 @@ function AddForm({ full, onAdded }) {
         r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
-        : "Saved.";
+        : "Saved. Turn on notifications to know the moment you match.";
       setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
       onAdded(msg, r.matched);
     } catch (err) {
@@ -248,7 +248,7 @@ export default function Pick() {
 
   const map = labels();
   const full = picks.length >= 1;
-  const askPush = picks.length > 0 && push.state === "off" && !dismissed;
+  const askPush = picks.length > 0 && (push.state === "off" || push.state === "ios-install") && !dismissed;
 
   return (
     <Shell size="app">
@@ -283,11 +283,15 @@ export default function Pick() {
             <p className="mt-3 text-xs text-stone-500">Only you can see this, and nobody can see that you&apos;re on {BRAND}.</p>
             {askPush && (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                <p className="text-sm font-semibold text-rose-950">Get notified the moment you match?</p>
-                <p className="mt-0.5 text-xs text-stone-600">It never says who or why, just that there&apos;s news.</p>
+                <p className="text-sm font-semibold text-rose-950">Want to know the moment you match?</p>
+                {push.state === "ios-install" ? (
+                  <p className="mt-0.5 text-xs text-stone-600">On iPhone, notifications work once {BRAND} is on your Home Screen. In Safari, tap the Share button, then <b>Add to Home Screen</b>, then open {BRAND} from the new icon and tap the bell.</p>
+                ) : (
+                  <p className="mt-0.5 text-xs text-stone-600">Turn on notifications and we&apos;ll tell you right away. It never says who, just that there&apos;s news.</p>
+                )}
                 <div className="mt-2 flex gap-2">
-                  <button onClick={push.turnOn} disabled={push.busy} className={`${btn} !px-4 !py-1.5 text-sm`}>Turn on</button>
-                  <button onClick={() => { write(DISMISS, "1"); setDismissed(true); }} className="rounded-xl px-3 text-sm font-semibold text-stone-500 hover:text-rose-700">Not now</button>
+                  {push.state === "off" && <button onClick={push.turnOn} disabled={push.busy} className={`${btn} !px-4 !py-1.5 text-sm`}>Turn on notifications</button>}
+                  <button onClick={() => { write(DISMISS, "1"); setDismissed(true); }} className="rounded-xl px-3 text-sm font-semibold text-stone-500 hover:text-rose-700">{push.state === "ios-install" ? "Got it" : "Not now"}</button>
                 </div>
               </div>
             )}
