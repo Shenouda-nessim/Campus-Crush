@@ -111,12 +111,26 @@ function Blocked({ show }) {
   );
 }
 
-function PickRow({ pick, label, onRemove, onResume, matched, busy }) {
+// Names are only kept on the device where you typed them (we never store a readable name), so a pick made on another
+// device or browser has no name here. You can add one yourself, and it stays on this device.
+function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
+  const [naming, setNaming] = useState(false);
+  const [draft, setDraft] = useState("");
+  const save = (e) => { e.preventDefault(); if (draft.trim()) onName(pick.id, draft.trim()); setNaming(false); };
   return (
     <li className="flex items-center gap-3 py-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">{(label || "?").trim()[0]?.toUpperCase()}</span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">
+        {label ? label.trim()[0]?.toUpperCase() : <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" /></svg>}
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}</p>
+        {naming ? (
+          <form onSubmit={save} className="flex items-center gap-2">
+            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="Name (only on this device)" className="w-full rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
+            <button className="shrink-0 text-xs font-semibold text-rose-700 underline">Save</button>
+          </form>
+        ) : (
+          <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}{!label && <button onClick={() => { setDraft(""); setNaming(true); }} className="ml-2 text-xs font-normal text-stone-500 underline">Add name</button>}</p>
+        )}
         <p className="text-xs text-stone-500">{pick.paused ? (matched ? "On hold while you're matched." : "On hold since your match.") : "Saved. If they pick you too, you'll both know right away."}</p>
       </div>
       {pick.paused && !matched && <button onClick={() => onResume(pick.id)} disabled={busy} className="shrink-0 rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">Add back</button>}
@@ -246,6 +260,7 @@ export default function Pick() {
     try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
+  const nameIt = (id, name) => { const m = labels(); m[id] = name; write(LABELS, JSON.stringify(m)); setPicks((p) => [...p]); };
   const resume = async (id) => {
     setBusy(true);
     try {
@@ -290,16 +305,15 @@ export default function Pick() {
         <section className={`${card} md:grid md:grid-cols-2 md:gap-0 md:p-0`}>
           <div className="md:p-7">
             <h1 className="text-xl font-bold">Your picks</h1>
-            <p className="mt-1 text-sm text-stone-600">Pick up to 5 people you&apos;re curious about. It doesn&apos;t have to be a big crush. If one of them picks you back, you both find out right away. If not, nobody ever knows.</p>
             {picks.length > 0 ? (
               <ul className="mt-3 divide-y divide-rose-100">
-                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} onResume={resume} matched={matched} busy={busy} />)}
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
               </ul>
             ) : (
               <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Pick someone and we&apos;ll keep it between us.</p>
             )}
             {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
-            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back is your match, and your other picks go on hold until it ends. Only you can see your picks, and nobody can see that you&apos;re on {BRAND}.</p>
+            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match. Only you can see your picks.</p>
             {askPush && (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p className="text-sm font-semibold text-rose-950">Want to know the moment you match?</p>
