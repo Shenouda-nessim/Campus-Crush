@@ -313,7 +313,7 @@ export default function Pick() {
               <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Pick someone and we&apos;ll keep it between us.</p>
             )}
             {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
-            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match. Only you can see your picks.</p>
+            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match, and your other picks go on hold until that match ends. Only you can see your picks.</p>
             {askPush && (
               <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p className="text-sm font-semibold text-rose-950">Want to know the moment you match?</p>
