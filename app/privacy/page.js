@@ -17,7 +17,7 @@ const sections = [
   ["Storage and security", `We use reasonable measures to protect your information, but no system is perfectly secure. Only our server can read the database; nothing is open to the public. We keep your data while your account is active.`],
   ["Your choices", `You can delete your account at any time with the "Delete my account" button in the app. That permanently removes your profile, your picks, your matches and your sign-in. You can also email us to ask what we hold about you.`],
   ["Age", `${BRAND} is only for people 18 or older. If we learn that someone under 18 has signed up, we will delete the account.`],
-  ["Not affiliated with Lehigh University", `${BRAND} is an independent student project. It is not run, endorsed or supported by Lehigh University.`],
+  ["Not affiliated with Lehigh University", `${BRAND} is an independent project. It is not run, endorsed or supported by Lehigh University.`],
   ["Changes and contact", `We may update this policy and will change the date below when we do. Questions or requests? Contact us at campuscrushhhh@gmail.com.`],
 ];
 

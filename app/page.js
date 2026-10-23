@@ -27,7 +27,7 @@ const faqs = [
   ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
   ["What is the anonymous note?", `An optional single email to your pick, saying only that someone on ${BRAND} connected with them. It never says who, and they only ever get one.`],
   ["What happens if we match?", "You both get a notification right away. For 48 hours you can swap numbers, and only if you both agree. Then the match is removed."],
-  ["Who can join, and who runs this?", `Lehigh students who are 18 or older, verified with an @lehigh.edu email. ${BRAND} is built by a Lehigh student and is not affiliated with Lehigh University. It’s free.`],
+  ["Who can join?", `Lehigh students who are 18 or older, verified with an @lehigh.edu email. ${BRAND} is not affiliated with Lehigh University. It’s free.`],
 ];
 
 export default function Home() {
@@ -245,7 +245,7 @@ export default function Home() {
       <footer className="mt-20 border-t border-rose-200 pt-6 pb-6 text-center text-xs text-stone-500">
         <p><Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
         <p className="mt-2">Contact: <a href="mailto:campuscrushhhh@gmail.com" className="underline">campuscrushhhh@gmail.com</a></p>
-        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is built by a Lehigh student and is not affiliated with Lehigh University.</p>
+        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is not affiliated with Lehigh University.</p>
       </footer>
     </Shell>
   );
