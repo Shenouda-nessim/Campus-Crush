@@ -9,7 +9,7 @@ import { disablePush, enablePush, pushState } from "../push";
 import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
-const DISMISS = "cc_push_dismiss";
+const ASKED = "cc_push_asked";
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const labels = () => { try { return JSON.parse(read(LABELS) || "{}"); } catch { return {}; } };
@@ -229,7 +229,7 @@ export default function Pick() {
   const { inv, invite } = useInvite(show);
   const [picks, setPicks] = useState(undefined);
   const [match, setMatch] = useState(null);
-  const [dismissed, setDismissed] = useState(true);
+  const [askOpen, setAskOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -237,8 +237,6 @@ export default function Pick() {
     if (!user) router.replace("/");
     else if (!user.hasProfile) router.replace("/welcome");
   }, [ready, user, router]);
-
-  useEffect(() => { setDismissed(read(DISMISS) === "1"); }, []);
 
   const refreshMatch = useCallback(() => getMatch().then((r) => setMatch(r.match)).catch(() => {}), []);
   useEffect(() => {
@@ -272,6 +270,8 @@ export default function Pick() {
   };
   const added = async (msg, matched) => {
     show(msg);
+    // Ask about notifications once, right after the first save. The bell stays in the header for later.
+    if ((push.state === "off" || push.state === "ios-install") && read(ASKED) !== "1") { write(ASKED, "1"); setAskOpen(true); }
     try { setPicks((await listPicks()).picks); } catch {}
     if (matched) refreshMatch();
   };
@@ -280,11 +280,26 @@ export default function Pick() {
   const full = picks.length >= 5;
   const matched = !!match;
   const held = picks.filter((p) => p.paused).length;
-  const askPush = picks.length > 0 && (push.state === "off" || push.state === "ios-install") && !dismissed;
 
   return (
     <Shell size="app">
       <Toast text={toast} />
+      {askOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">
+            <h2 className="text-lg font-bold text-rose-950">Want to know the moment you match?</h2>
+            {push.state === "ios-install" ? (
+              <p className="mt-2 text-sm text-stone-600">On iPhone, notifications work once {BRAND} is on your Home Screen. In Safari, tap the Share button, then <b>Add to Home Screen</b>, then open {BRAND} from the new icon and tap the bell.</p>
+            ) : (
+              <p className="mt-2 text-sm text-stone-600">Turn on notifications and we&apos;ll tell you right away. It never says who, just that there&apos;s news.</p>
+            )}
+            <div className="mt-4 flex gap-2">
+              {push.state === "off" && <button onClick={async () => { await push.turnOn(); setAskOpen(false); }} disabled={push.busy} className={`${btn} flex-1`}>Turn on notifications</button>}
+              <button onClick={() => setAskOpen(false)} className={push.state === "off" ? "rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700" : `${btn} flex-1`}>{push.state === "ios-install" ? "Got it" : "Not now"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <Header>
         <IconButton label={push.state === "on" ? "Notifications on" : "Turn on notifications"} onClick={push.toggle} dot={push.state === "on"}>
           <BellIcon off={push.state !== "on"} />
@@ -314,20 +329,6 @@ export default function Pick() {
             )}
             {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
             <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match, and your other picks go on hold until that match ends. Only you can see your picks.</p>
-            {askPush && (
-              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3">
-                <p className="text-sm font-semibold text-rose-950">Want to know the moment you match?</p>
-                {push.state === "ios-install" ? (
-                  <p className="mt-0.5 text-xs text-stone-600">On iPhone, notifications work once {BRAND} is on your Home Screen. In Safari, tap the Share button, then <b>Add to Home Screen</b>, then open {BRAND} from the new icon and tap the bell.</p>
-                ) : (
-                  <p className="mt-0.5 text-xs text-stone-600">Turn on notifications and we&apos;ll tell you right away. It never says who, just that there&apos;s news.</p>
-                )}
-                <div className="mt-2 flex gap-2">
-                  {push.state === "off" && <button onClick={push.turnOn} disabled={push.busy} className={`${btn} !px-4 !py-1.5 text-sm`}>Turn on notifications</button>}
-                  <button onClick={() => { write(DISMISS, "1"); setDismissed(true); }} className="rounded-xl px-3 text-sm font-semibold text-stone-500 hover:text-rose-700">{push.state === "ios-install" ? "Got it" : "Not now"}</button>
-                </div>
-              </div>
-            )}
           </div>
           <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
             <h2 className="text-lg font-bold">Pick someone</h2>
