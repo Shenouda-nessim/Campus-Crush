@@ -207,16 +207,16 @@ export function eventChosenEmail(unsub) {
   const text = [
     "You were chosen.",
     "",
-    `You entered to win a date with Dev R. Gupta on ${BRAND}, and the organizers chose you. We'll reach out to you shortly.`,
+    `You entered to win a date with Dev R. Gupta on ${BRAND}, and you were chosen. We'll reach out to you shortly.`,
     "",
     `Questions? campuscrushhhh@gmail.com`,
     `Unsubscribe from these emails: ${unsub}`,
   ].join("\n");
   const html = frame({
-    preheader: "The organizers chose you. We'll reach out shortly.",
+    preheader: "You were chosen. We'll reach out shortly.",
     label: "Event",
     title: "You were chosen",
-    body: `You entered to win a date with Dev R. Gupta on ${BRAND}, and the organizers chose you. We&rsquo;ll reach out to you shortly.`,
+    body: `You entered to win a date with Dev R. Gupta on ${BRAND}, and you were chosen. We&rsquo;ll reach out to you shortly.`,
     footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Questions? campuscrushhhh@gmail.com`,
   });
   return { subject: "You were chosen", html, text };
