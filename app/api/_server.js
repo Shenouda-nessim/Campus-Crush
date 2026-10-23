@@ -78,7 +78,7 @@ export async function allow(db, key, { max, windowMs }) {
 export const ipOf = (req) => (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
 
 // ---------- Links and unsubscribe ----------
-export const appUrl = () => (process.env.APP_URL || "https://lumatch.vercel.app").replace(/\/$/, "");
+export const appUrl = () => (process.env.APP_URL || "https://getcampuscrush.com").replace(/\/$/, "");
 const b64 = (s) => Buffer.from(s).toString("base64url");
 export const fromB64 = (s) => Buffer.from(s, "base64url").toString();
 export const unsubSig = (email) => scramble("unsub", email).slice(0, 32);

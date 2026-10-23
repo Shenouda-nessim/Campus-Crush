@@ -4,7 +4,7 @@ import { BRAND } from "./brand";
 const description = "Pick someone in secret. It only matches if they picked you too. If not, nobody ever knows.";
 
 export const metadata = {
-  metadataBase: new URL(process.env.APP_URL || "https://lumatch.vercel.app"),
+  metadataBase: new URL(process.env.APP_URL || "https://getcampuscrush.com"),
   openGraph: { title: BRAND, description, siteName: BRAND, type: "website", images: [{ url: "/og.png", width: 1200, height: 630 }] },
   twitter: { card: "summary_large_image", title: BRAND, description, images: ["/og.png"] },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
