@@ -170,8 +170,9 @@ function AddForm({ full, matched, onAdded }) {
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
         : "Saved. Turn on notifications to know the moment you match.";
+      const offer = validEmail && !(note && validEmail) && !r.matched ? { first: first.trim(), last: last.trim(), email: email.trim().toLowerCase() } : null;
       setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
-      onAdded(msg, r.matched);
+      onAdded(msg, r.matched, offer);
     } catch (err) {
       const c = err?.code;
       setError(
@@ -230,6 +231,11 @@ export default function Pick() {
   const [picks, setPicks] = useState(undefined);
   const [match, setMatch] = useState(null);
   const [askOpen, setAskOpen] = useState(false);
+  const [offer, setOffer] = useState(null);          // { first, last, email }: invite this person anonymously?
+  const [offerHint, setOfferHint] = useState("");
+  const [offerBusy, setOfferBusy] = useState(false);
+  const [offerError, setOfferError] = useState("");
+  const [askAfterOffer, setAskAfterOffer] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -268,10 +274,32 @@ export default function Pick() {
     } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
-  const added = async (msg, matched) => {
+  const closeOffer = () => {
+    setOffer(null); setOfferHint(""); setOfferError("");
+    if (askAfterOffer) { setAskAfterOffer(false); setAskOpen(true); }
+  };
+  const sendOffer = async () => {
+    setOfferBusy(true); setOfferError("");
+    try {
+      const r = await addPick({ ...offer, note: true, hint: offerHint.trim() });
+      show(
+        r.note === "limit-week" ? "You can send one anonymous note a week, so this one wasn't sent."
+        : r.note === "limit-total" ? "You've used all your anonymous notes for now."
+        : r.note === "not-configured" || r.note === "send-failed" ? "The note couldn't be sent right now."
+        : "Note sent. They won't know it's you.", 4500);
+      closeOffer();
+    } catch (err) {
+      setOfferError(err?.code === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less." : "Something went wrong. Please try again.");
+    }
+    setOfferBusy(false);
+  };
+  const added = async (msg, matched, noteOffer) => {
     show(msg);
-    // Ask about notifications once, right after the first save. The bell stays in the header for later.
-    if ((push.state === "off" || push.state === "ios-install") && read(ASKED) !== "1") { write(ASKED, "1"); setAskOpen(true); }
+    // Ask about notifications once, right after the first save (after the note offer, if there is one).
+    const askPush = (push.state === "off" || push.state === "ios-install") && read(ASKED) !== "1";
+    if (askPush) write(ASKED, "1");
+    if (noteOffer) { setOffer(noteOffer); setAskAfterOffer(askPush); }
+    else if (askPush) setAskOpen(true);
     try { setPicks((await listPicks()).picks); } catch {}
     if (matched) refreshMatch();
   };
@@ -284,6 +312,24 @@ export default function Pick() {
   return (
     <Shell size="app">
       <Toast text={toast} />
+      {offer && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={closeOffer}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Invite anonymously">
+            <h2 className="text-lg font-bold text-rose-950">Invite {offer.first} to {BRAND}?</h2>
+            <p className="mt-2 text-sm text-stone-600">Send them an anonymous note so they know someone&apos;s interested. If they join and pick you back, you match. They won&apos;t know it&apos;s you.</p>
+            <textarea
+              value={offerHint} onChange={(e) => setOfferHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+              placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} mt-3 resize-none text-sm`}
+            />
+            <p className="mt-1 text-xs text-stone-500">{offerHint.length}/140. A hint, not a giveaway. No links or contact info.</p>
+            {offerError && <p className="mt-2 text-sm text-red-600">{offerError}</p>}
+            <div className="mt-4 flex gap-2">
+              <button onClick={sendOffer} disabled={offerBusy} className={`${btn} flex-1`}>{offerBusy ? "Sending…" : "Send anonymous note"}</button>
+              <button onClick={closeOffer} className="rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700">No thanks</button>
+            </div>
+          </div>
+        </div>
+      )}
       {askOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">

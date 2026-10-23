@@ -180,6 +180,9 @@ export default function Home() {
           <p className="mt-4 text-lg text-stone-600 lg:text-xl">
             Secretly pick someone. If they pick you back, you both find out instantly. If not, <b className="text-rose-950">nobody ever knows</b>.
           </p>
+          <p className="mt-3 text-lg text-stone-600 lg:text-xl">
+            They don’t need to be on {BRAND} yet. We can send them an anonymous note, with a hint, to get them on.
+          </p>
           <JoinStat stats={stats} className="mt-5 justify-center lg:justify-start" />
         </div>
         <div className="mx-auto w-full max-w-md lg:max-w-none lg:justify-self-end lg:pl-8">{joinBox}</div>

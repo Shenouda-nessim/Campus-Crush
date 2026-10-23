@@ -407,6 +407,21 @@ test("event: opt-in entry separate from picks, organizers see names, hand-pick, 
   setNow(T0);
 });
 
+test("saving a pick first, then inviting them anonymously afterward, sends one note and uses no extra pick", async () => {
+  setNow(T0);
+  sent.length = 0;
+  const a = await member("u46", "Ann Later");
+  const first = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu" });
+  assert.equal(first.body.note, null);
+  assert.equal(sent.length, 0);
+  const again = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu", note: true, hint: "same 9am class" });
+  assert.equal(again.body.note, "ok");
+  assert.equal(again.body.id, first.body.id);                              // the same pick, not a new one
+  assert.equal((await picksOf(a)).length, 1);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /same 9am class/);
+});
+
 test("deleting an account removes everything, and leaves others' picks waiting", async () => {
   setNow(T0);
   const a = await member("u28", "Ann Delete");

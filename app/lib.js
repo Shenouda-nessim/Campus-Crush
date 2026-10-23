@@ -68,13 +68,13 @@ export const btn =
 export const ghost = "w-full rounded-xl border border-rose-300 bg-white py-2.5 text-sm font-semibold text-rose-800 hover:bg-pink-50";
 export const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
-// Real numbers only, and only once they are big enough to be encouraging.
+// Real numbers only. Below 100 we show a plain trust line instead, so a small launch doesn't look empty.
 export function JoinStat({ stats, className = "", early = "Open to Lehigh students, verified with your @lehigh.edu email" }) {
   const week = stats?.thisWeek || 0;
   const total = stats?.total || 0;
   const text =
-    week >= 5 ? <><b className="text-rose-600">{week}</b> Lehigh students joined this week</>
-    : total >= 20 ? <><b className="text-rose-600">{total}</b> Lehigh students have joined</>
+    week >= 100 ? <><b className="text-rose-600">{week}</b> Lehigh students joined this week</>
+    : total >= 100 ? <><b className="text-rose-600">{total}</b> Lehigh students have joined</>
     : early;
   return (
     <p className={`flex items-center gap-2 text-sm text-stone-600 ${className}`}>
