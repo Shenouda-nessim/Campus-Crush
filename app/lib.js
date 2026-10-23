@@ -68,14 +68,15 @@ export const btn =
 export const ghost = "w-full rounded-xl border border-rose-300 bg-white py-2.5 text-sm font-semibold text-rose-800 hover:bg-pink-50";
 export const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
 
-// Real numbers only. Below 100 we show a plain trust line instead, so a small launch doesn't look empty.
+// Real numbers only, and only once they pass 100. Below that nothing is shown, so a small launch doesn't look empty.
 export function JoinStat({ stats, className = "" }) {
   const week = stats?.thisWeek || 0;
   const total = stats?.total || 0;
   const text =
     week >= 100 ? <><b className="text-rose-600">{week}</b> Lehigh students joined this week</>
     : total >= 100 ? <><b className="text-rose-600">{total}</b> Lehigh students have joined</>
-    : early;
+    : null;
+  if (!text) return null;
   return (
     <p className={`flex items-center gap-2 text-sm text-stone-600 ${className}`}>
       <span className="relative flex h-2 w-2 shrink-0">
