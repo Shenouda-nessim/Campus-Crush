@@ -120,7 +120,7 @@ function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
   return (
     <li className="flex items-center gap-3 py-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">
-        {label ? label.trim()[0]?.toUpperCase() : <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 5 6 5c2 0 3.4 1.1 4.2 2.4h3.6C14.6 6.1 16 5 18 5c3.3 0 5.1 3.4 3.6 6.8C19.5 16.4 12 21 12 21z" /></svg>}
+        {(label || "?").trim()[0]?.toUpperCase()}
       </span>
       <div className="min-w-0 flex-1">
         {naming ? (
