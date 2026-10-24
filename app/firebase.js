@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { getApps, initializeApp } from "firebase/app";
 import {
-  getAuth, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut,
+  getAuth, indexedDBLocalPersistence, initializeAuth, browserLocalPersistence, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut,
 } from "firebase/auth";
 import { doc, getDoc, getFirestore, onSnapshot } from "firebase/firestore";
 import { weekKey } from "./schedule";
@@ -18,7 +18,17 @@ const config = {
 
 // Initialized lazily so nothing runs during server rendering.
 const app = () => getApps()[0] || initializeApp(config);
-export const auth = () => getAuth(app());
+// Stay signed in as long as the browser allows: IndexedDB first, with localStorage as the backup, and ask the browser
+// not to clear this site’s storage.
+let authInstance;
+export const auth = () => {
+  if (!authInstance) {
+    try { authInstance = initializeAuth(app(), { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }); }
+    catch { authInstance = getAuth(app()); }
+    try { navigator.storage?.persist?.(); } catch {}
+  }
+  return authInstance;
+};
 const db = () => getFirestore(app());
 
 export const isLehighEmail = (e) => /^[^\s@]+@lehigh\.edu$/i.test(e.trim());

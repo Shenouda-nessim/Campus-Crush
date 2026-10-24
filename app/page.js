@@ -36,6 +36,7 @@ export default function Home() {
   const stats = useStats();
   const [mode, setMode] = useState("email"); // email | code | sent
   const [email, setEmail] = useState("");
+  useEffect(() => { try { setEmail(localStorage.getItem("cc_last_email") || ""); } catch {} }, []);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,6 +69,7 @@ export default function Home() {
     if (!isLehighEmail(clean)) return setError("Please use your @lehigh.edu email.");
     setError("");
     setBusy(true);
+    try { localStorage.setItem("cc_last_email", clean); } catch {}
     try {
       if (USE_CODES) {
         await requestCode(clean);
