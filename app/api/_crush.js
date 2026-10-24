@@ -251,19 +251,27 @@ export function cleanHint(raw) {
   return hint;
 }
 
+export const NOTES_PER_WEEK_PER_PERSON = 3;
+
 export async function sendAnonymousNote(db, uid, email, hint = "") {
   email = String(email || "").trim().toLowerCase();
   if (!LEHIGH.test(email)) return "not-lehigh";
   if (!mailConfigured()) return "not-configured";
   const h = emailHmac(email);
   if ((await db.collection("suppress").doc(h).get()).exists) return "ok";   // they unsubscribed
-  if ((await db.collection("contacted").doc(h).get()).exists) return "ok"; // already got one
+  // Different people can each send them a note, but the same person only ever sends one to the same address, and one
+  // person can't be flooded: at most NOTES_PER_WEEK_PER_PERSON notes a week from everyone combined. The sender is never
+  // told about any of this, so the reply never depends on whether the person is a member or how many others wrote.
+  const pair = emailHmac(`note|${uid}|${email}`);
+  const ref = db.collection("contacted").doc(pair);
+  if ((await ref.get()).exists) return "ok";
+  const recent = await db.collection("contacted").where("r", "==", h).where("at", ">", nowMs() - 7 * DAY).get();
+  if (recent.size >= NOTES_PER_WEEK_PER_PERSON) return "ok";
   if (!(await allow(db, `note_week_${uid}`, { max: 1, windowMs: 7 * DAY }))) return "limit-week";
   if (!(await allow(db, `note_total_${uid}`, { max: 3, windowMs: 90 * DAY }))) return "limit-total";
-  const ref = db.collection("contacted").doc(h);
   const first = await db.runTransaction(async (tx) => {
     if ((await tx.get(ref)).exists) return false;
-    tx.set(ref, { at: nowMs() });
+    tx.set(ref, { r: h, at: nowMs() });
     return true;
   });
   if (!first) return "ok";

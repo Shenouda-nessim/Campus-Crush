@@ -209,7 +209,7 @@ export function noteEmail(unsub, hint = "") {
     title: `Someone on ${BRAND} connected with you`,
     body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. `,
     extra: `${hintBlock}<p style="margin:20px 0 0;font-size:16px;line-height:24px;"><a href="${site}" style="color:#be123c;font-weight:700;">Join ${BRAND}</a></p>`,
-    footer: `You&rsquo;ll only get this once. <a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
   });
   return { subject: `Someone on ${BRAND} connected with you`, html, text };
 }

@@ -202,7 +202,7 @@ function AddForm({ full, matched, onAdded }) {
         <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
           <b>Invite them to {BRAND} with an anonymous note</b>
-          <span className="mt-0.5 block text-xs text-stone-500">They get an email: “Someone on {BRAND} connected with you.” You can add a hint. They never learn who. One email per person, ever.</span>
+          <span className="mt-0.5 block text-xs text-stone-500">They get an email: “Someone on {BRAND} connected with you.” You can add a hint. They never learn who. You can send one to a person once.</span>
           {note && !validEmail && <span className="mt-1 block text-xs font-semibold text-rose-700">Add their Lehigh email above to send it.</span>}
         </span>
       </label>

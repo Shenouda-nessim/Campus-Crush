@@ -313,14 +313,14 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.ok(sent[0].html.includes('href="https://app.test"') && sent[0].html.includes("Join Campus Crush</a>"), "note has a Join link");
   assert.ok(!sent[0].text.includes("hint"), "no hint unless the sender wrote one");
 
-  // Another person likes the same target: no second email.
-  await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true });
-  assert.equal(sent.length, 1);
+  // A different person can send the same target their own note: that's a second email.
+  assert.equal((await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true })).body.note, "ok");
+  assert.equal(sent.length, 2);
 
   // Same sender, a different person, same week: limited.
   await call("crush", "POST", a.token, { action: "remove", id: (await picksOf(a))[0].id });
   assert.equal((await pick(a, "Una", "Other", { email: "una@lehigh.edu", note: true })).body.note, "limit-week");
-  assert.equal(sent.length, 1);
+  assert.equal(sent.length, 2);
 
   // Unsubscribe link from the email works only with its signature.
   const link = sent[0].text.match(/Unsubscribe: (\S+)/)[1];
@@ -331,7 +331,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   // A suppressed address gets nothing, and the sender sees nothing different.
   const sup = await pick(c, "Tess", "Target", { email: "target@lehigh.edu", note: true });
   assert.equal(sup.body.note, "ok");
-  assert.equal(sent.length, 1);
+  assert.equal(sent.length, 2);
   assert.equal((await pick(c, "Kit", "Kat", { email: "x@gmail.com", note: true })).body.error, "bad-email");
 });
 
@@ -434,6 +434,26 @@ test("organizer stats: anonymous counters per step, organizers only", async () =
   const r = await call("stats", "POST", org.token, {});
   assert.equal(r.status, 200);
   assert.ok(r.body.funnel.totals.joined >= 2);
+});
+
+test("several people can write the same person, but nobody is flooded and nobody can send twice", async () => {
+  setNow(T0);
+  sent.length = 0;
+  const senders = [];
+  for (let i = 0; i < 5; i++) senders.push(await member(`u${50 + i}`, `Sender Number${["One", "Two", "Three", "Four", "Five"][i]}`));
+  const to = "popular@lehigh.edu";
+  for (const s of senders.slice(0, 4)) {
+    const r = await pick(s, "Pop", "Ular", { email: to, note: true });
+    assert.equal(r.body.note, "ok");                                   // the reply is the same every time
+  }
+  assert.equal(sent.filter((m) => m.to[0] === to).length, 3);          // three different people got through, the fourth is held back
+  // The same person asking again (a new week) still sends nothing more to that address.
+  setNow(after(Date.parse(T0) + 8 * 24 * HOUR));
+  const again = senders[0];
+  await call("crush", "POST", again.token, { action: "remove", id: (await picksOf(again))[0].id });
+  assert.equal((await pick(again, "Pop", "Ular", { email: to, note: true })).body.note, "ok");
+  assert.equal(sent.filter((m) => m.to[0] === to).length, 3);
+  setNow(T0);
 });
 
 test("deleting an account removes everything, and leaves others' picks waiting", async () => {
