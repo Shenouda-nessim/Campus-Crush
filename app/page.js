@@ -9,11 +9,10 @@ import {
   USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth, useStats,
 } from "./firebase";
 
-const steps = [
-  ["Pick the people you’re interested in", "Type their name, and their Lehigh email if you have it. It can be someone you’re just curious about."],
-  ["Get notified instantly", "The moment someone you picked picks you back, you both get a notification. No waiting for a reveal day."],
-  ["Match, or nothing", "If you picked each other, you can swap numbers. If not, nobody ever knows."],
-  ["Change your mind anytime", `Your picks stay saved until you change them. If someone you picked isn’t on ${BRAND} yet, your pick waits for them, and the day they join and pick you back, you match.`],
+const scenes = [
+  ["You’ve been talking more and more lately.", "Add their name. That’s it. If they start feeling it too, they’ll add yours."],
+  ["You’d never say it out loud.", "Add them anyway. If it’s mutual, you both find out the moment it is. If it’s not, nobody ever does."],
+  ["Feelings change.", "Swap anyone, any time. Nothing happens until it’s mutual, and your picks are yours alone."],
 ];
 
 const privacy = [
@@ -191,18 +190,15 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">
-        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">How it works</h2>
-        <ol className="mt-6 divide-y divide-rose-200 border-y border-rose-200">
-          {steps.map(([t, d], i) => (
-            <li key={t} className="flex gap-4 py-5">
-              <span className="font-mono text-sm font-bold text-rose-600">0{i + 1}</span>
-              <div>
-                <h3 className="font-bold text-rose-950">{t}</h3>
-                <p className="mt-1 text-stone-600">{d}</p>
-              </div>
-            </li>
+        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Sound familiar?</h2>
+        <div className="mt-6 divide-y divide-rose-200 border-y border-rose-200">
+          {scenes.map(([line, d]) => (
+            <div key={line} className="py-6">
+              <p className="text-xl font-bold text-rose-950 md:text-2xl">{line}</p>
+              <p className="mt-2 text-lg text-stone-600">{d}</p>
+            </div>
           ))}
-        </ol>
+        </div>
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">

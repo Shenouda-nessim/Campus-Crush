@@ -216,7 +216,7 @@ function AddForm({ full, matched, onAdded }) {
         </div>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Saving…" : "Save pick"}</button>
+      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Adding…" : "Add"}</button>
     </form>
   );
 }
@@ -370,13 +370,13 @@ export default function Pick() {
                 {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
               </ul>
             ) : (
-              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">No one yet. Pick someone and we&apos;ll keep it between us.</p>
+              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">Talking to someone more lately? Add their name.</p>
             )}
             {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
             <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match, and your other picks go on hold until that match ends. Only you can see your picks.</p>
           </div>
           <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
-            <h2 className="text-lg font-bold">Pick someone</h2>
+            <h2 className="text-lg font-bold">Who&apos;s on your mind?</h2>
             <div className="mt-3"><AddForm full={full} matched={matched} onAdded={added} /></div>
           </div>
         </section>
