@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {
-  LEHIGH, allow, appUrl, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
+  LEHIGH, allow, appUrl, bump, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
   unsubHeaders, unsubUrl,
 } from "./_server.js";
 import { BRAND } from "../brand.js";
@@ -77,6 +77,7 @@ export async function addPick(db, uid, { name, email }) {
   if (!(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
 
   await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now });
+  await bump(db, "picks");
   const matched = !!(await tryMatch(db, uid, now));
   return { id, matched };
 }
@@ -140,6 +141,7 @@ async function createMatch(db, x, y, now) {
     return true;
   });
   if (created) {
+    await bump(db, "matches");
     await Promise.all([holdOtherPicks(db, a, b), holdOtherPicks(db, b, a)]);
     await Promise.all([notifyMatch(db, a), notifyMatch(db, b)]);
   }
@@ -268,6 +270,7 @@ export async function sendAnonymousNote(db, uid, email, hint = "") {
   try {
     const unsub = unsubUrl(email);
     await sendMail({ to: email, ...noteEmail(unsub, hint), headers: unsubHeaders(unsub) });
+    await bump(db, "notes");
   } catch {
     await ref.delete();
     return "send-failed";

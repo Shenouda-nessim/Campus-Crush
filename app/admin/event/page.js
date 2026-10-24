@@ -56,6 +56,7 @@ export default function EventAdmin() {
       <div className="space-y-4">
         <div className={card}>
           <h1 className="text-xl font-bold">{EVENT.person}: entries</h1>
+          <a href="/admin/stats" className="text-xs underline text-stone-500">Overall stats</a>
           <p className="mt-1 text-sm text-stone-600">{entries.length} {entries.length === 1 ? "person has" : "people have"} entered. Entries close {new Date(EVENT.closesAt).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}.</p>
           {contact && (
             <div className="mt-3 rounded-xl bg-rose-950 p-4 text-sm text-white">

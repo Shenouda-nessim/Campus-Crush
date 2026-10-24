@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { allow, emailHmac, emailId, ipOf, json, nowMs, requireStudent } from "../_server.js";
+import { allow, bump, emailHmac, emailId, ipOf, json, nowMs, requireStudent } from "../_server.js";
 import { linkPending, personalInvite } from "../_crush.js";
 import { nameKey } from "../../nameKey.js";
 import { weekKey } from "../../schedule.js";
@@ -45,6 +45,7 @@ export async function POST(req) {
     { signups: FieldValue.increment(1), weeks: { [weekKey(nowMs())]: FieldValue.increment(1) } },
     { merge: true }
   );
+  await bump(db, "joined");
   await personalInvite(db, me.uid, me.email);
   await linkPending(db, me.uid, me.email, name);
   return json({ ok: true });

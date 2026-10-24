@@ -72,7 +72,7 @@ before(async () => {
 });
 
 test("every endpoint needs a signed-in Lehigh student", async () => {
-  for (const r of ["join", "invites", "crush", "match", "delete-account"]) {
+  for (const r of ["join", "invites", "crush", "match", "delete-account", "stats", "event"]) {
     assert.equal((await call(r, "POST", null, {})).status, 401, r);
     assert.equal((await call(r, "POST", "garbage", {})).status, 401, r);
   }
@@ -420,6 +420,20 @@ test("saving a pick first, then inviting them anonymously afterward, sends one n
   assert.equal((await picksOf(a)).length, 1);
   assert.equal(sent.length, 1);
   assert.match(sent[0].text, /same 9am class/);
+});
+
+test("organizer stats: anonymous counters per step, organizers only", async () => {
+  setNow(T0);
+  const org = await member("u47", "Stat Organizer");
+  const other = await member("u48", "Stat Other");
+  process.env.EVENT_ADMIN_UIDS = org.uid;
+  const f = (await db.collection("meta").doc("funnel").get()).data();
+  assert.ok(f.totals.joined >= 2 && f.totals.picks >= 1 && f.totals.matches >= 1 && f.totals.notes >= 1, JSON.stringify(f.totals));
+  assert.ok(!JSON.stringify(f).includes("@"), "counters contain nothing personal");
+  assert.equal((await call("stats", "POST", other.token, {})).status, 403);
+  const r = await call("stats", "POST", org.token, {});
+  assert.equal(r.status, 200);
+  assert.ok(r.body.funnel.totals.joined >= 2);
 });
 
 test("deleting an account removes everything, and leaves others' picks waiting", async () => {

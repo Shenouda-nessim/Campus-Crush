@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { CODE_TTL_MS, LEHIGH, allow, codeEmail, emailId, getAdmin, hashCode, ipOf, json, mailConfigured, sendMail } from "../_server.js";
+import { CODE_TTL_MS, LEHIGH, allow, bump, codeEmail, emailId, getAdmin, hashCode, ipOf, json, mailConfigured, sendMail } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -48,5 +48,6 @@ export async function POST(req) {
   } catch {
     return json({ error: "send-failed" }, 502);
   }
+  await bump(db, "codesRequested");
   return json({ ok: true });
 }

@@ -75,6 +75,17 @@ export async function allow(db, key, { max, windowMs }) {
   });
 }
 
+// Anonymous counters for the organizer stats page: how many times each step happened, per day. Never anything personal.
+export async function bump(db, key) {
+  try {
+    const day = new Date(nowMs()).toISOString().slice(0, 10);
+    await db.collection("meta").doc("funnel").set(
+      { days: { [day]: { [key]: FieldValue.increment(1) } }, totals: { [key]: FieldValue.increment(1) } },
+      { merge: true }
+    );
+  } catch {}
+}
+
 export const ipOf = (req) => (req.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
 
 // ---------- Links and unsubscribe ----------

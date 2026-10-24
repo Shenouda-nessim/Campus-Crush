@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { LEHIGH, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json } from "../_server.js";
+import { LEHIGH, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json, bump } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -43,5 +43,6 @@ export async function POST(req) {
     user = await auth.createUser({ email, emailVerified: true });
   }
   const token = await auth.createCustomToken(user.uid);
+  await bump(fb.db, "codesVerified");
   return json({ token });
 }
