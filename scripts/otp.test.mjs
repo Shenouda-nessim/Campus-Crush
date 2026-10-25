@@ -40,7 +40,8 @@ test("sends a designed email with a 6-digit code, then signs in once", async () 
   const mail = sent.at(-1);
   assert.deepEqual(mail.to, ["ann@lehigh.edu"]);
   assert.match(mail.subject, /^[0-9]{6} is your Campus Crush code$/);
-  assert.match(mail.html, /CAMPUS CRUSH/);
+  assert.match(mail.html, /Campus Crush/);
+  assert.ok(!mail.html.includes("&hearts;") && !/[♥❤]/.test(mail.html + mail.text), "no heart symbols in the code email");
   assert.ok(mail.text.includes("expires in 10 minutes"));
   const code = lastCode();
   assert.ok(mail.html.includes(">" + code + "<"), "the code must appear as plain digits so copy/paste works");

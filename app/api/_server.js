@@ -145,7 +145,7 @@ function frame({ preheader, label, title, body, extra = "", footer }) {
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
         <tr><td align="center" style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;color:#1c1917;">
-          <span style="color:#be123c;">&hearts;</span>&nbsp;${BRAND.toUpperCase()}
+          ${BRAND.toUpperCase()}
         </td></tr>
         <tr><td style="background:#ffffff;border:1px solid #e7e0dd;border-radius:16px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
           <p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#be123c;font-weight:700;">${label}</p>
@@ -168,19 +168,22 @@ export function codeEmail(code) {
   const text = [
     `Your ${BRAND} code is ${code}`,
     "",
-    "Enter it to confirm you're a Lehigh student. It expires in 10 minutes.",
+    "It expires in 10 minutes.",
     "",
     "If you didn't ask for this, you can ignore this email. Nobody can sign in without the code.",
   ].join("\n");
-  const html = frame({
-    preheader: `Your ${BRAND} code is ${code}. It expires in 10 minutes.`,
-    label: "Your sign-in code",
-    title: "Enter this code to continue",
-    body: `Enter this code in ${BRAND} to confirm you&rsquo;re a Lehigh student.`,
-    extra: `<div style="margin-top:20px;background:#f5f1ef;border-radius:12px;padding:20px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;-webkit-user-select:all;user-select:all;">${code}</div>
-      <p style="margin:20px 0 0;font-size:14px;line-height:22px;color:#78716c;">This code expires in 10 minutes. Select it and copy, then paste it into the app.</p>`,
-    footer: "Didn&rsquo;t ask for this? You can ignore this email. Nobody can sign in without the code.",
-  });
+  // Deliberately plain: no logo, no card, no symbols. The code is plain digits so it can be copied or suggested by the phone.
+  const html = `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#ffffff;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your ${BRAND} code is ${code}. It expires in 10 minutes.</div>
+  <div style="max-width:420px;margin:0 auto;padding:28px 20px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#1c1917;">
+    <p style="margin:0 0 12px;font-size:16px;line-height:24px;">Your ${BRAND} code is</p>
+    <p style="margin:0 0 16px;font-family:'Courier New',monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:6px;-webkit-user-select:all;user-select:all;">${code}</p>
+    <p style="margin:0;font-size:14px;line-height:22px;color:#57534e;">It expires in 10 minutes. If you didn&rsquo;t ask for this, you can ignore this email.</p>
+  </div>
+</body>
+</html>`;
   return { subject: `${code} is your ${BRAND} code`, html, text };
 }
 
