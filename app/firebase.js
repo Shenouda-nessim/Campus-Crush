@@ -4,8 +4,7 @@ import { getApps, initializeApp } from "firebase/app";
 import {
   getAuth, indexedDBLocalPersistence, initializeAuth, browserLocalPersistence, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut,
 } from "firebase/auth";
-import { doc, getDoc, getFirestore, onSnapshot } from "firebase/firestore";
-import { weekKey } from "./schedule";
+import { doc, getDoc, getFirestore } from "firebase/firestore";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -106,22 +105,6 @@ export function useAuth() {
     });
   }, []);
   return state;
-}
-
-// Public growth numbers: { total, thisWeek }.
-export function useStats() {
-  const [s, setS] = useState({ total: null, thisWeek: 0 });
-  useEffect(() => {
-    return onSnapshot(
-      doc(db(), "meta", "stats"),
-      (snap) => {
-        const d = snap.exists() ? snap.data() : {};
-        setS({ total: d.signups || 0, thisWeek: d.weeks?.[weekKey(Date.now())] || 0 });
-      },
-      () => setS({ total: null, thisWeek: 0 })
-    );
-  }, []);
-  return s;
 }
 
 // ---------------- The app (all of this talks to the server) ----------------

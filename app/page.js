@@ -2,11 +2,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { JoinStat, Shell, Logo, card, btn, field } from "./lib";
+import { Shell, Logo, card, btn, field } from "./lib";
 import { BRAND } from "./brand";
 import { EVENT, eventOpen } from "./event/config";
 import {
-  USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth, useStats,
+  USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth,
 } from "./firebase";
 
 const scenes = [
@@ -32,7 +32,6 @@ const faqs = [
 export default function Home() {
   const router = useRouter();
   const { user, ready } = useAuth();
-  const stats = useStats();
   const [mode, setMode] = useState("email"); // email | code | sent
   const [email, setEmail] = useState("");
   useEffect(() => { try { setEmail(localStorage.getItem("cc_last_email") || ""); } catch {} }, []);
@@ -184,7 +183,6 @@ export default function Home() {
           <p className="mt-3 text-base text-stone-500 lg:text-lg">
             Not on {BRAND} yet? <b className="font-semibold text-rose-700">Send them an anonymous note.</b>
           </p>
-          <JoinStat stats={stats} className="mt-5 justify-center lg:justify-start" />
         </div>
         <div className="mx-auto w-full max-w-md lg:max-w-none lg:justify-self-end lg:pl-8">{joinBox}</div>
       </section>
