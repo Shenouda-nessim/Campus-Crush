@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { LEHIGH, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json, bump } from "../_server.js";
+import { LEHIGH, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json, bump, sessionCookie } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -44,5 +44,8 @@ export async function POST(req) {
   }
   const token = await auth.createCustomToken(user.uid);
   await bump(fb.db, "codesVerified");
-  return json({ token });
+  return new Response(JSON.stringify({ token }), {
+    status: 200,
+    headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": sessionCookie(user.uid) },
+  });
 }

@@ -43,7 +43,24 @@ export const sendLink = (email) =>
   sendSignInLinkToEmail(auth(), email.trim().toLowerCase(), { url: `${window.location.origin}/verify`, handleCodeInApp: true });
 export const isLink = () => isSignInWithEmailLink(auth(), window.location.href);
 export const completeLink = (email) => signInWithEmailLink(auth(), email.trim().toLowerCase(), window.location.href);
-export const logOut = () => signOut(auth());
+let restoreTried = false;
+export async function logOut() {
+  restoreTried = true; // signing out on purpose must not sign you straight back in
+  await fetch("/api/session", { method: "POST", body: JSON.stringify({ action: "logout" }) }).catch(() => {});
+  return signOut(auth());
+}
+// If this browser forgot the sign-in but still has the long-lasting cookie, sign in again quietly.
+async function restoreSession() {
+  if (restoreTried) return false;
+  restoreTried = true;
+  try {
+    const r = await fetch("/api/session", { method: "POST", body: JSON.stringify({ action: "restore" }) });
+    if (!r.ok) return false;
+    const { token } = await r.json();
+    await signInWithCustomToken(auth(), token);
+    return true;
+  } catch { return false; }
+}
 
 // 6-digit code sign-in (switched on with NEXT_PUBLIC_EMAIL_CODES=1 once email sending is set up).
 export const USE_CODES = process.env.NEXT_PUBLIC_EMAIL_CODES === "1";
@@ -76,7 +93,10 @@ export function useAuth() {
   const [state, setState] = useState({ user: null, ready: false });
   useEffect(() => {
     return onAuthStateChanged(auth(), async (fu) => {
-      if (!fu) return setState({ user: null, ready: true });
+      if (!fu) {
+        if (await restoreSession()) return; // the sign-in listener fires again with the restored user
+        return setState({ user: null, ready: true });
+      }
       let p = null;
       try {
         const s = await getDoc(doc(db(), "users", fu.uid));

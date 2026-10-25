@@ -63,7 +63,9 @@ export async function addPick(db, uid, { name, email }) {
   await migrateLegacy(db, uid);
   const now = nowMs();
   const key = nameKey(name);
-  const found = email ? await memberByEmail(db, email) : await memberByName(db, key);
+  // The email is the best way to find someone, but people have more than one Lehigh address. If it matches nobody, a
+  // name that belongs to exactly one member still finds them.
+  const found = (email ? await memberByEmail(db, email) : null) || (await memberByName(db, key));
   const toUid = found && found !== uid ? found : null;
   const toEmailHash = email ? emailHmac(email) : null;
   const toNameHash = nameHmac(key);
@@ -105,7 +107,7 @@ export async function linkPending(db, uid, email, name) {
   const byEmail = await db.collection("picks").where("toEmailHash", "==", emailHmac(email)).where("toUid", "==", null).get();
   for (const d of byEmail.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   if (await memberByName(db, key) === uid) {
-    const byName = await db.collection("picks").where("toNameHash", "==", nameHmac(key)).where("toEmailHash", "==", null).where("toUid", "==", null).get();
+    const byName = await db.collection("picks").where("toNameHash", "==", nameHmac(key)).where("toUid", "==", null).get();
     for (const d of byName.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   }
 }

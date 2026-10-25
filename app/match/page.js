@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, ghost, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
@@ -142,6 +143,7 @@ export default function Match() {
   return (
     <Shell>
       <Header />
+      <Link href="/pick" className="mb-3 inline-block text-sm font-semibold text-stone-500 hover:text-rose-700">&larr; Back to my picks</Link>
       <div className="space-y-4">
         <div className={card}>
           <div className="flex items-center gap-3">

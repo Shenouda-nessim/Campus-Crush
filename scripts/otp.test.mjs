@@ -73,3 +73,37 @@ test("locks after too many wrong guesses", async () => {
   for (let i = 0; i < 5; i++) assert.equal((await post("verify-code", { email, code: wrong })).body.error, "wrong");
   assert.equal((await post("verify-code", { email, code })).body.error, "locked");
 });
+
+test("a long-lasting sign-in cookie is set, can bring the sign-in back, is signed, and dies with the account or sign out", async () => {
+  const sess = await import("../app/api/session/route.js");
+  const verify = await import("../app/api/verify-code/route.js");
+  const sendCode = await import("../app/api/send-code/route.js");
+  const { getAuth: adminAuth } = await import("firebase-admin/auth");
+  const { getApps, initializeApp: initAdmin } = await import("firebase-admin/app");
+  if (!getApps().length) initAdmin({ projectId: "demo-lum" });
+
+  await sendCode.POST(new Request("http://x", { method: "POST", body: JSON.stringify({ email: "sess@lehigh.edu" }) }));
+  const res = await verify.POST(new Request("http://x", { method: "POST", body: JSON.stringify({ email: "sess@lehigh.edu", code: lastCode() }) }));
+  assert.equal(res.status, 200);
+  const cookie = res.headers.get("set-cookie");
+  assert.match(cookie, /^cc_session=/);
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /Max-Age=7776000/); // 90 days
+  const value = cookie.split(";")[0];
+
+  const restore = (cookieValue) => sess.POST(new Request("http://x", { method: "POST", headers: cookieValue ? { cookie: cookieValue } : {}, body: JSON.stringify({ action: "restore" }) }));
+  const ok = await restore(value);
+  assert.equal(ok.status, 200);
+  assert.ok((await ok.json()).token);
+
+  assert.equal((await restore(null)).status, 401);                                   // no cookie
+  const bad = value.slice(0, -3) + (value.endsWith("aaa") ? "bbb" : "aaa");
+  assert.equal((await restore(bad)).status, 401);                                    // tampered
+
+  const out = await sess.POST(new Request("http://x", { method: "POST", body: JSON.stringify({ action: "logout" }) }));
+  assert.match(out.headers.get("set-cookie"), /Max-Age=0/);                          // sign out clears it
+
+  const uid = value.split("=")[1].split(".")[0];
+  await adminAuth().deleteUser(uid);
+  assert.equal((await restore(value)).status, 401);                                  // a deleted account can't come back
+});

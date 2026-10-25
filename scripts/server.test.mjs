@@ -213,6 +213,22 @@ test("name-only picks work when the name is unique, and never guess between two 
   assert.ok(s1);
 });
 
+test("a different Lehigh address for the same person still finds them by name, before or after they join", async () => {
+  setNow(T0);
+  const a = await member("u60", "Ann Aliasseeker");
+  const b = await member("u61", "Dee Aliased");
+  // a typed an address b doesn't sign in with. The name is unique, so it still finds b.
+  await pick(a, "Dee", "Aliased", { email: "dee.aliased@lehigh.edu" });
+  assert.equal((await pickDocs(a.uid))[0].toUid, b.uid);
+  assert.equal((await pick(b, "Ann", "Aliasseeker", { email: "u60@lehigh.edu" })).body.matched, true);
+  // and a pick made before the person joined, with a different address, links when they join
+  const c = await member("u62", "Cal Seeker");
+  await pick(c, "Zoe", "Latejoin", { email: "z.latejoin@lehigh.edu" });
+  assert.equal((await pickDocs(c.uid))[0].toUid, null);
+  const z = await member("u63", "Zoe Latejoin");
+  assert.equal((await pickDocs(c.uid))[0].toUid, z.uid);
+});
+
 test("limits: 5 picks at a time, 7 new picks a week, removing frees a slot", async () => {
   setNow(T0);
   const a = await member("u36", "Ann Limits");

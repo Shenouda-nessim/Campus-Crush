@@ -34,6 +34,28 @@ export function getAdmin() {
 export const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
+// ---------- Staying signed in ----------
+// After a correct code the server also sets a signed cookie that lasts 90 days. If a browser forgets the sign-in kept
+// on the page (phones do this), the page quietly swaps the cookie for a fresh sign-in, so people aren't asked again.
+const SESSION_DAYS = 90;
+const sessionSig = (body) => crypto.createHmac("sha256", `${process.env.CODE_PEPPER || process.env.FIREBASE_SERVICE_ACCOUNT || "dev-pepper"}|session`).update(body).digest("base64url");
+export function sessionCookie(uid) {
+  const body = `${uid}.${Date.now() + SESSION_DAYS * 86400000}`;
+  return `cc_session=${body}.${sessionSig(body)}; Max-Age=${SESSION_DAYS * 86400}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+}
+export const clearedSessionCookie = "cc_session=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax";
+export function readSession(req) {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)cc_session=([^;]+)/);
+  if (!m) return null;
+  const parts = m[1].split(".");
+  if (parts.length !== 3) return null;
+  const [uid, exp, sig] = parts;
+  const want = sessionSig(`${uid}.${exp}`);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+  if (!(Number(exp) > Date.now())) return null;
+  return uid;
+}
+
 // ---------- Hashing: we store scrambled values, never the originals ----------
 const pepper = () => process.env.CODE_PEPPER || process.env.FIREBASE_SERVICE_ACCOUNT || "dev-pepper";
 export const emailId = (email) => crypto.createHash("sha256").update(email).digest("hex");
