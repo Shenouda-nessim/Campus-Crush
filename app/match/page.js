@@ -204,7 +204,7 @@ export default function Match() {
           {sw.status === "waiting" && (
             <div>
               <p className="animate-pulse text-rose-600">Waiting for {first} to share…</p>
-              <p className="mt-1 text-xs text-stone-500">You shared: <ContactList c={sw.mine} /></p>
+              <div className="mt-1 text-xs text-stone-500">You shared: <ContactList c={sw.mine} /></div>
             </div>
           )}
           {sw.status === "both" && (
