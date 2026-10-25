@@ -292,8 +292,10 @@ export async function sendAnonymousNote(db, uid, email, hint = "") {
   const pair = emailHmac(`note|${uid}|${email}`);
   const ref = db.collection("contacted").doc(pair);
   if ((await ref.get()).exists) return "ok";
-  const recent = await db.collection("contacted").where("r", "==", h).where("at", ">", nowMs() - 7 * DAY).get();
-  if (recent.size >= NOTES_PER_WEEK_PER_PERSON) return "ok";
+  // (filtered here, not in the query: a query with both a match and a range needs a database index)
+  const since = nowMs() - 7 * DAY;
+  const recent = (await db.collection("contacted").where("r", "==", h).get()).docs.filter((d) => d.data().at > since);
+  if (recent.length >= NOTES_PER_WEEK_PER_PERSON) return "ok";
   if (!(await allow(db, `note_week_${uid}`, { max: 1, windowMs: 7 * DAY }))) return "limit-week";
   if (!(await allow(db, `note_total_${uid}`, { max: 3, windowMs: 90 * DAY }))) return "limit-total";
   const first = await db.runTransaction(async (tx) => {
