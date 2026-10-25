@@ -11,8 +11,8 @@ import {
 
 const scenes = [
   ["You’ve been talking more and more lately.", "Add their name. That’s it. If they start feeling it too, they’ll add yours."],
-  ["You’d never say it out loud.", "Add them anyway. If it’s mutual, you both find out the moment it is. If it’s not, nobody ever does."],
-  ["Feelings change.", "Swap anyone, any time. Nothing happens until it’s mutual, and your picks are yours alone."],
+  ["You’d never say it out loud.", "Add them anyway. Nobody knows unless it’s mutual."],
+  ["You want them to know someone’s interested.", "Send an anonymous note with a hint, and let them figure out who."],
 ];
 
 const privacy = [
@@ -215,6 +215,10 @@ export default function Home() {
         </div>
         <p className="mt-3 text-sm text-stone-500">You can add a short hint if you like. Every note has an unsubscribe link, and it never says who sent it.</p>
       </section>
+
+      <div className="mt-12 text-center">
+        <a href="#join" onClick={goJoin} className={`${btn} inline-block px-8`}>Get started</a>
+      </div>
 
       <section className="mx-auto mt-20 max-w-3xl">
         <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Private by design</h2>
