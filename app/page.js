@@ -17,7 +17,7 @@ const scenes = [
 
 const privacy = [
   ["Nobody can see who’s on it.", "There’s no member list and no search."],
-  ["Nobody sees who you picked.", "We keep only a scrambled fingerprint, never a readable name."],
+  ["Nobody sees who you picked.", "Your picks are stored encrypted and shown only to you."],
   ["No match, no trace.", "They never find out you picked them."],
 ];
 

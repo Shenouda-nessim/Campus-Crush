@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, cleanHint, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
+import { addPick, cleanHint, labelPick, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -23,6 +23,12 @@ export async function POST(req) {
     const r = await resumePick(db, me.uid, body.id);
     if (r.error) return json({ error: r.error }, 400);
     return json({ ok: true, matched: r.matched });
+  }
+
+  if (body?.action === "label") {
+    const n = String(body.name || "").trim();
+    if (n && n.length <= 80) await labelPick(db, me.uid, body.id, n);
+    return json({ ok: true });
   }
 
   if (body?.action === "remove") {

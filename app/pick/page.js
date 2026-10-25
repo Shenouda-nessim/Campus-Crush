@@ -6,7 +6,7 @@ import { DeleteAccount } from "../DeleteAccount";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
-import { addPick, getInvites, getMatch, isLehighEmail, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
+import { addPick, getInvites, getMatch, isLehighEmail, labelPick, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -111,8 +111,7 @@ function Blocked({ show }) {
   );
 }
 
-// Names are only kept on the device where you typed them (we never store a readable name), so a pick made on another
-// device or browser has no name here. You can add one yourself, and it stays on this device.
+// The name shows on every device. Picks saved before names were kept have none, so you can add one.
 function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
   const [naming, setNaming] = useState(false);
   const [draft, setDraft] = useState("");
@@ -125,7 +124,7 @@ function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
       <div className="min-w-0 flex-1">
         {naming ? (
           <form onSubmit={save} className="flex items-center gap-2">
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="Name (only on this device)" className="w-full rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
+            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="Their name" className="w-full rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
             <button className="shrink-0 text-xs font-semibold text-rose-700 underline">Save</button>
           </form>
         ) : (
@@ -247,7 +246,12 @@ export default function Pick() {
   useEffect(() => {
     if (!user?.hasProfile) return;
     let live = true;
-    listPicks().then((r) => live && setPicks(r.picks)).catch(() => live && setPicks([]));
+    listPicks().then((r) => {
+      if (!live) return;
+      const local = labels();
+      for (const x of r.picks) if (!x.label && local[x.id]) { labelPick(x.id, local[x.id]).catch(() => {}); x.label = local[x.id]; }
+      setPicks(r.picks);
+    }).catch(() => live && setPicks([]));
     refreshMatch();
     // A match can happen at any moment, so check again now and then and whenever you come back to the tab.
     const t = setInterval(refreshMatch, 15000);
@@ -263,7 +267,10 @@ export default function Pick() {
     try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
-  const nameIt = (id, name) => { const m = labels(); m[id] = name; write(LABELS, JSON.stringify(m)); setPicks((p) => [...p]); };
+  const nameIt = (id, name) => {
+    labelPick(id, name).catch(() => {});
+    setPicks((p) => p.map((x) => (x.id === id ? { ...x, label: name } : x)));
+  };
   const resume = async (id) => {
     setBusy(true);
     try {
@@ -367,7 +374,7 @@ export default function Pick() {
             <h1 className="text-xl font-bold">Your picks</h1>
             {picks.length > 0 ? (
               <ul className="mt-3 divide-y divide-rose-100">
-                {picks.map((p) => <PickRow key={p.id} pick={p} label={map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
               </ul>
             ) : (
               <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">Talking to someone more lately? Add their name.</p>

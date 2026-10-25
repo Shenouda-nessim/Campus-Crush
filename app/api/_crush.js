@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {
-  LEHIGH, allow, appUrl, bump, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
+  LEHIGH, allow, appUrl, bump, openLabel, sealLabel, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
   unsubHeaders, unsubUrl,
 } from "./_server.js";
 import { BRAND } from "../brand.js";
@@ -55,7 +55,8 @@ async function migrateLegacy(db, uid) {
 
 export async function listPicks(db, uid) {
   await migrateLegacy(db, uid);
-  const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt).map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active }));
+  const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt)
+    .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null }));
   return { picks, max: MAX_PICKS };
 }
 
@@ -74,11 +75,14 @@ export async function addPick(db, uid, { name, email }) {
   if (await currentMatch(db, uid, now)) return { error: "matched" };
   const mine = await allPicks(db, uid); // held picks still count toward the limit and the duplicate check
   const dup = mine.find((p) => p.id === id || (toUid && p.toUid === toUid) || p.toNameHash === toNameHash);
-  if (dup) return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
+  if (dup) {
+    if (!dup.label) await db.collection("picks").doc(dup.id).update({ label: sealLabel(uid, name) });
+    return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
+  }
   if (mine.length >= MAX_PICKS) return { error: "full" };
   if (!(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
 
-  await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now });
+  await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now, label: sealLabel(uid, name) });
   await bump(db, "picks");
   const matched = !!(await tryMatch(db, uid, now));
   return { id, matched };
@@ -93,6 +97,13 @@ export async function resumePick(db, uid, id) {
   if (!s.exists || s.data().from !== uid) return { error: "not-found" };
   if (!s.data().active) await ref.update({ active: true });
   return { matched: !!(await tryMatch(db, uid, now)) };
+}
+
+// Saves (or fills in) the name shown for one of your own picks.
+export async function labelPick(db, uid, id, name) {
+  const ref = db.collection("picks").doc(String(id));
+  const s = await ref.get();
+  if (s.exists && s.data().from === uid) await ref.update({ label: sealLabel(uid, String(name).trim().slice(0, 80)) });
 }
 
 export async function removePick(db, uid, id) {

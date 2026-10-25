@@ -34,6 +34,25 @@ export function getAdmin() {
 export const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
+// ---------- Names of people you picked ----------
+// So your list reads the same on every device, the name you typed is kept encrypted (AES-256-GCM, with a key made from a
+// server secret and your account) and is only ever returned to you.
+const labelKey = (uid) => crypto.createHash("sha256").update(`${process.env.CODE_PEPPER || process.env.FIREBASE_SERVICE_ACCOUNT || "dev-pepper"}|label|${uid}`).digest();
+export function sealLabel(uid, text) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv("aes-256-gcm", labelKey(uid), iv);
+  const enc = Buffer.concat([c.update(String(text), "utf8"), c.final()]);
+  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64url")).join(".");
+}
+export function openLabel(uid, sealed) {
+  try {
+    const [iv, tag, enc] = String(sealed).split(".").map((s) => Buffer.from(s, "base64url"));
+    const d = crypto.createDecipheriv("aes-256-gcm", labelKey(uid), iv);
+    d.setAuthTag(tag);
+    return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
+  } catch { return null; }
+}
+
 // ---------- Staying signed in ----------
 // After a correct code the server also sets a signed cookie that lasts 90 days. If a browser forgets the sign-in kept
 // on the page (phones do this), the page quietly swaps the cookie for a fresh sign-in, so people aren't asked again.

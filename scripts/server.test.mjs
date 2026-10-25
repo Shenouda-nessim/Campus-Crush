@@ -229,6 +229,26 @@ test("a different Lehigh address for the same person still finds them by name, b
   assert.equal((await pickDocs(c.uid))[0].toUid, z.uid);
 });
 
+test("the name of a pick is stored encrypted, shown only to its owner on any device, and can be added to older picks", async () => {
+  setNow(T0);
+  const a = await member("u64", "Ann Labeler");
+  const b = await member("u65", "Bob Snoop");
+  const r = await pick(a, "Maya", "Quietname", { email: "maya.q@lehigh.edu" });
+  const raw = (await db.collection("picks").doc(r.body.id).get()).data();
+  assert.ok(raw.label && !JSON.stringify(raw).includes("Maya"), "the stored name is not readable");
+  const mine = await picksOf(a);
+  assert.equal(mine[0].label, "Maya Quietname");                                    // shows on any device
+  assert.deepEqual(await picksOf(b), []);                                           // nobody else gets it
+  await call("crush", "POST", b.token, { action: "label", id: r.body.id, name: "Hacked" });
+  assert.equal((await picksOf(a))[0].label, "Maya Quietname");                      // can't rename someone else's pick
+  // an older pick with no name can be given one
+  await db.collection("picks").doc("old_" + a.uid).set({ from: a.uid, toUid: null, toEmailHash: null, toNameHash: "x", active: true, createdAt: 1 });
+  const old = (await picksOf(a)).find((p) => p.id === "old_" + a.uid);
+  assert.equal(old.label, null);
+  await call("crush", "POST", a.token, { action: "label", id: old.id, name: "Old Friend" });
+  assert.equal((await picksOf(a)).find((p) => p.id === old.id).label, "Old Friend");
+});
+
 test("limits: 5 picks at a time, 7 new picks a week, removing frees a slot", async () => {
   setNow(T0);
   const a = await member("u36", "Ann Limits");

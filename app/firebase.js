@@ -135,6 +135,7 @@ export const eventAdminChoose = (id, chosen = true) => api("/api/event", { actio
 export const listPicks = () => api("/api/crush", { action: "list" });
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });
+export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });
 export const resumePick = (id) => api("/api/crush", { action: "resume", id });
 export const getMatch = () => api("/api/match", {});
 export const swapNumbers = () => api("/api/match", { action: "swap" });
