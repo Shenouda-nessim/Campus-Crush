@@ -89,7 +89,6 @@ test("joining: open to any student, one personal link credits friends, good name
 
   const guest = await signedIn("guest1");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus", phone: "6105550100", invite: invites[0].code })).body.error, "bad-name");
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "123", invite: invites[0].code })).body.error, "bad-phone");
   assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "(610) 555-0100", invite: invites[0].code })).status, 200);
 
   // A friend’s link is credited, and counts each person who joins with it.
@@ -270,21 +269,28 @@ test("limits: 5 picks at a time, 7 new picks a week, removing frees a slot", asy
   assert.equal((await picksOf(a)).length, 5);
 });
 
-test("number swap: both must agree, numbers appear only then, and the match expires after 48 hours", async () => {
+test("sharing contact details: each person chooses what to share, nothing shows until both have, and the match expires after 48 hours", async () => {
   setNow(T0);
-  const a = await member("u17", "Ann Swap", "6105550001");
-  const b = await member("u18", "Bob Swap", "4845550002");
+  const a = await member("u17", "Ann Swap");
+  const b = await member("u18", "Bob Swap");
   await pick(a, "Bob", "Swap", { email: "u18@lehigh.edu" });
   await pick(b, "Ann", "Swap", { email: "u17@lehigh.edu" });
 
   assert.deepEqual((await matchOf(a)).body.swap, { status: "none" });
-  assert.deepEqual((await matchOf(a, { action: "swap" })).body.swap, { status: "waiting" });
-  assert.deepEqual((await matchOf(b)).body.swap, { status: "none" });          // b isn't told a agreed
-  const both = (await matchOf(b, { action: "swap" })).body.swap;
+  // nothing valid to share, or something malformed, is refused
+  assert.equal((await matchOf(a, { action: "swap", contact: {} })).status, 400);
+  assert.equal((await matchOf(a, { action: "swap", contact: { instagram: "bad name!" } })).status, 400);
+  assert.equal((await matchOf(a, { action: "swap", contact: { phone: "123" } })).status, 400);
+  const first = (await matchOf(a, { action: "swap", contact: { instagram: "@ann_swap", snapchat: "annsnap" } })).body.swap;
+  assert.equal(first.status, "waiting");
+  assert.deepEqual(first.mine, { instagram: "ann_swap", snapchat: "annsnap" });         // the @ is stripped
+  assert.deepEqual((await matchOf(b)).body.swap, { status: "none" });                     // nothing of the other person shows yet
+  const both = (await matchOf(b, { action: "swap", contact: { phone: "(484) 555-0002", instagram: "https://instagram.com/bob.swap/" } })).body.swap;
   assert.equal(both.status, "both");
-  assert.equal(both.theirPhone, "6105550001");
-  assert.equal(both.myPhone, "4845550002");
-  assert.equal((await matchOf(a)).body.swap.theirPhone, "4845550002");
+  assert.deepEqual(both.theirs, { instagram: "ann_swap", snapchat: "annsnap" });
+  assert.deepEqual(both.mine, { phone: "4845550002", instagram: "bob.swap" });
+  assert.deepEqual((await matchOf(a)).body.swap.theirs, { phone: "4845550002", instagram: "bob.swap" });
+  assert.equal((await db.collection("users").doc(a.uid).get()).data().phone, undefined, "no phone number is kept on the account");
 
   setNow(after(Date.parse(T0) + 48 * HOUR + 1000));                         // past the window
   assert.equal((await matchOf(a)).body.match, null);
@@ -419,7 +425,8 @@ test("event: opt-in entry separate from picks, organizers see names, hand-pick, 
   // Hand-pick: the winner is notified and the organizer sees their contact details.
   const r = await ev(org, { action: "admin-choose", id: a.uid });
   assert.equal(r.body.contact.name, "Eve Entrant");
-  assert.equal(r.body.contact.phone, "6105550100");
+  assert.equal(r.body.contact.email, "u43@lehigh.edu");
+  assert.equal(r.body.contact.phone, undefined);
   assert.equal((await ev(a, { action: "status" })).body.chosen, true);
   assert.ok(sent.some((m) => m.to[0] === "u43@lehigh.edu" && m.subject === "You were chosen"));
   assert.equal((await ev(a, { action: "admin-choose", id: a.uid })).status, 403);   // entrants can't choose
@@ -514,16 +521,18 @@ test("deleting an account removes everything, and leaves others' picks waiting",
 test("cleanup removes expired matches and old-version leftovers, never picks", async () => {
   setNow(T0);
   const keeper = await member("u38", "Kay Keeper");
+  await db.collection("users").doc(keeper.uid).update({ phone: "6105550123" });             // saved by an earlier version
   await pick(keeper, "Zed", "Nobody");
   await db.collection("swaps").doc("old").set({ a: 1 });
-  await db.collection("matches").doc("old_match").set({ members: ["x", "y"], names: {}, expiresAt: Date.parse(T0) - 1000, createdAt: 0, agree: {} });
-  await db.collection("matches").doc("live_match").set({ members: ["p", "q"], names: {}, expiresAt: Date.parse(T0) + 10_000_000, createdAt: 0, agree: {} });
+  await db.collection("matches").doc("old_match").set({ members: ["x", "y"], names: {}, expiresAt: Date.parse(T0) - 1000, createdAt: 0, contacts: {} });
+  await db.collection("matches").doc("live_match").set({ members: ["p", "q"], names: {}, expiresAt: Date.parse(T0) + 10_000_000, createdAt: 0, contacts: {} });
   const r = await call("cleanup", "GET", null, null, { authorization: "Bearer secret" });
   assert.equal(r.status, 200);
   assert.equal((await db.collection("matches").doc("old_match").get()).exists, false);
   assert.equal((await db.collection("matches").doc("live_match").get()).exists, true);
   assert.equal((await db.collection("swaps").doc("old").get()).exists, false);
   assert.equal((await pickDocs(keeper.uid)).length, 1);
+  assert.equal((await db.collection("users").doc(keeper.uid).get()).data().phone, undefined);   // old phone numbers are cleared
 });
 
 test("a crush saved by the old design becomes a pick", async () => {

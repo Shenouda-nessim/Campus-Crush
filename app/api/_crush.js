@@ -150,7 +150,7 @@ async function createMatch(db, x, y, now) {
   const created = await db.runTransaction(async (tx) => {
     const [exists, ua, ub] = await Promise.all([tx.get(ref), tx.get(db.collection("users").doc(a)), tx.get(db.collection("users").doc(b))]);
     if (exists.exists) return false;
-    tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: now, expiresAt: now + MATCH_WINDOW_MS, agree: {} });
+    tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: now, expiresAt: now + MATCH_WINDOW_MS, contacts: {} });
     return true;
   });
   if (created) {
@@ -205,23 +205,37 @@ export async function activeMatch(db, uid, now = nowMs()) {
   return found;
 }
 
-// Number swap. Both people must agree. Phones are only read at that moment, and only before the match expires.
-export async function swapState(db, match, uid, { agree = false } = {}) {
-  if (agree) {
-    await db.runTransaction(async (tx) => {
-      const s = await tx.get(match.ref);
-      if (!s.exists) return;
-      tx.update(match.ref, { [`agree.${uid}`]: true });
-    });
+// Contact sharing. Each person chooses what to share with their match: phone, Instagram and/or Snapchat. Nothing is shown
+// until BOTH have shared. The details live only on the match and are deleted with it when the 48 hours end.
+export function cleanContact(c) {
+  if (!c || typeof c !== "object") return null;
+  const out = {};
+  const phone = String(c.phone || "").replace(/[^\d+]/g, "");
+  if (phone) {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length < 10 || digits.length > 15) return null;
+    out.phone = phone;
   }
+  const ig = String(c.instagram || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/[/?].*$/, "");
+  if (ig) {
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(ig)) return null;
+    out.instagram = ig;
+  }
+  const sc = String(c.snapchat || "").trim().replace(/^https?:\/\/(www\.)?snapchat\.com\/add\//i, "").replace(/^@/, "").replace(/[/?].*$/, "");
+  if (sc) {
+    if (!/^[A-Za-z][A-Za-z0-9._-]{2,14}$/.test(sc)) return null;
+    out.snapchat = sc;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+export async function swapState(db, match, uid, { contact = null } = {}) {
+  if (contact) await match.ref.update({ ["contacts." + uid]: contact });
   const fresh = (await match.ref.get()).data();
-  const mine = !!fresh.agree?.[uid];
-  const theirs = !!fresh.agree?.[match.other];
-  if (mine && theirs) {
-    const [u, o] = await Promise.all([db.collection("users").doc(uid).get(), db.collection("users").doc(match.other).get()]);
-    return { status: "both", myPhone: u.data()?.phone || "", theirPhone: o.data()?.phone || "" };
-  }
-  return { status: mine ? "waiting" : "none" };
+  const mine = fresh.contacts?.[uid] || null;
+  const theirs = fresh.contacts?.[match.other] || null;
+  if (mine && theirs) return { status: "both", mine, theirs };
+  return mine ? { status: "waiting", mine } : { status: "none" };
 }
 
 // Ends a match for both people without blocking anyone. They can pick each other again later.

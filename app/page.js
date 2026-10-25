@@ -25,7 +25,7 @@ const faqs = [
   ["How will I know if someone I’m interested in is on it?", `You won’t, and that’s the point. Nobody can see who’s on ${BRAND}, so there’s no way to check. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
   ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
   ["What is the anonymous note?", `An optional email to your pick, saying only that someone on ${BRAND} connected with them, plus a short hint if you add one. It never says who. You can send one to any person once.`],
-  ["What happens if we match?", "You both get a notification right away. For 48 hours you can swap numbers, and only if you both agree. Then the match is removed."],
+  ["What happens if we match?", "You both get a notification right away. For 48 hours you can each choose what to share, like a phone number, Instagram or Snapchat, and it's only shown once you both share. Then the match is removed."],
   ["Who can join?", `Lehigh students who are 18 or older, verified with an @lehigh.edu email. ${BRAND} is not affiliated with Lehigh University. It’s free.`],
 ];
 

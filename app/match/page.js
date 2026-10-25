@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, ghost, field } from "../lib";
 import { DeleteAccount } from "../DeleteAccount";
-import { blockMatch, getMatch, reportMatch, swapNumbers, unmatchMatch, useAuth } from "../firebase";
+import { blockMatch, getMatch, reportMatch, shareContact, unmatchMatch, useAuth } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -100,6 +100,45 @@ function Safety({ first, onBlocked }) {
   );
 }
 
+function ContactList({ c, links = false }) {
+  if (!c) return null;
+  const item = (label, text, href) => (
+    <div key={label} className="flex gap-2">
+      <span className="w-20 shrink-0 text-stone-500">{label}</span>
+      {links && href ? <a href={href} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-rose-700 underline">{text}</a> : <b className="break-all">{text}</b>}
+    </div>
+  );
+  return (
+    <div className="space-y-1">
+      {c.phone && item("Phone", c.phone, "tel:" + c.phone)}
+      {c.instagram && item("Instagram", "@" + c.instagram, "https://instagram.com/" + encodeURIComponent(c.instagram))}
+      {c.snapchat && item("Snapchat", c.snapchat, "https://www.snapchat.com/add/" + encodeURIComponent(c.snapchat))}
+    </div>
+  );
+}
+
+function ShareContact({ first, onShare, busy }) {
+  const [phone, setPhone] = useState("");
+  const [instagram, setInstagram] = useState("");
+  const [snapchat, setSnapchat] = useState("");
+  const [error, setError] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    if (!phone.trim() && !instagram.trim() && !snapchat.trim()) return setError("Add at least one way to reach you.");
+    setError("");
+    onShare({ phone, instagram, snapchat });
+  };
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number (optional)" autoComplete="tel" className={field} />
+      <input value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="Instagram username (optional)" autoComplete="off" autoCapitalize="none" className={field} />
+      <input value={snapchat} onChange={(e) => setSnapchat(e.target.value)} placeholder="Snapchat username (optional)" autoComplete="off" autoCapitalize="none" className={field} />
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <button disabled={busy} className={btn + " w-full"}>{busy ? "Sharing…" : "Share with " + first}</button>
+    </form>
+  );
+}
+
 export default function Match() {
   const router = useRouter();
   const { user, ready } = useAuth();
@@ -127,9 +166,10 @@ export default function Match() {
     return () => { live = false; clearInterval(t); };
   }, [user, router]);
 
-  const swap = async () => {
+  const share = async (contact) => {
     setBusy(true); setError("");
-    try { setData(await swapNumbers()); } catch { setError("Something went wrong. Please try again."); }
+    try { setData(await shareContact(contact)); }
+    catch (e) { setError(e?.code === "bad-contact" ? "Check what you entered: a phone number, an Instagram username, or a Snapchat username." : "Something went wrong. Please try again."); }
     setBusy(false);
   };
 
@@ -154,19 +194,24 @@ export default function Match() {
             </div>
           </div>
           <Countdown expiresAt={match.expiresAt} total={total} />
-          <p className="mt-3 text-xs text-stone-500">When the time is up, this match is removed from the app. Swap numbers before then.</p>
+          <p className="mt-3 text-xs text-stone-500">When the time is up, this match is removed from the app. Share your contact details before then.</p>
         </div>
 
-        <section className={`${card} text-center`}>
-          <h2 className="font-bold">Swap numbers</h2>
-          <p className="mb-4 mt-1 text-sm text-stone-500">Your number is only shared if you both agree.</p>
-          {sw.status === "none" && <button onClick={swap} disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : `Swap numbers with ${first}`}</button>}
-          {sw.status === "waiting" && <p className="animate-pulse text-rose-600">Waiting for {first} to agree…</p>}
+        <section className={card}>
+          <h2 className="font-bold">Connect with {first}</h2>
+          <p className="mb-4 mt-1 text-sm text-stone-500">Choose what to share: a phone number, Instagram, Snapchat, or any mix. {first} sees it only after you both share, and it's deleted when the match ends.</p>
+          {sw.status === "none" && <ShareContact first={first} onShare={share} busy={busy} />}
+          {sw.status === "waiting" && (
+            <div>
+              <p className="animate-pulse text-rose-600">Waiting for {first} to share…</p>
+              <p className="mt-1 text-xs text-stone-500">You shared: <ContactList c={sw.mine} /></p>
+            </div>
+          )}
           {sw.status === "both" && (
             <div className="pop-in space-y-2">
-              <div className="rounded-xl bg-rose-50 p-3 text-sm">You: <b>{sw.myPhone}</b></div>
-              <div className="rounded-xl bg-rose-100 p-3 text-sm">{first}: <b>{sw.theirPhone}</b></div>
-              <p className="pt-2 text-xl font-extrabold text-rose-600">Message them, or meet up.</p>
+              <div className="rounded-xl bg-rose-50 p-3 text-sm"><div className="mb-1 text-xs uppercase tracking-widest text-stone-500">You shared</div><ContactList c={sw.mine} /></div>
+              <div className="rounded-xl bg-rose-100 p-3 text-sm"><div className="mb-1 text-xs uppercase tracking-widest text-stone-500">{first} shared</div><ContactList c={sw.theirs} links /></div>
+              <p className="pt-2 text-center text-xl font-extrabold text-rose-600">Message them, or meet up.</p>
             </div>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}

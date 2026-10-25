@@ -61,8 +61,7 @@ export default function EventAdmin() {
           {contact && (
             <div className="mt-3 rounded-xl bg-rose-950 p-4 text-sm text-white">
               <p className="font-semibold">Contact for {contact.name}</p>
-              <p className="mt-1">Phone: {contact.phone}</p>
-              <p>Email: {contact.email}</p>
+              <p className="mt-1">Email: {contact.email}</p>
               <button onClick={() => setContact(null)} className="mt-2 text-xs underline text-white/70">Hide</button>
             </div>
           )}

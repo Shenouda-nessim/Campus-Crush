@@ -125,7 +125,7 @@ export function useStats() {
 }
 
 // ---------------- The app (all of this talks to the server) ----------------
-export const joinApp = ({ name, phone, invite }) => api("/api/join", { name, phone, invite });
+export const joinApp = ({ name, invite }) => api("/api/join", { name, invite });
 export const getInvites = () => api("/api/invites", {});
 export const eventStatus = () => api("/api/event", { action: "status" });
 export const eventEnter = () => api("/api/event", { action: "enter", consent: true });
@@ -138,7 +138,7 @@ export const removePick = (id) => api("/api/crush", { action: "remove", id });
 export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });
 export const resumePick = (id) => api("/api/crush", { action: "resume", id });
 export const getMatch = () => api("/api/match", {});
-export const swapNumbers = () => api("/api/match", { action: "swap" });
+export const shareContact = (contact) => api("/api/match", { action: "swap", contact });
 export const unmatchMatch = () => api("/api/match", { action: "unmatch" });
 export const blockMatch = () => api("/api/match", { action: "block" });
 export const listBlocks = () => api("/api/match", { action: "blocks" });

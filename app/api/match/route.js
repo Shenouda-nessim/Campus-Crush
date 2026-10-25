@@ -1,9 +1,9 @@
 import { json, nowMs, requireStudent } from "../_server.js";
-import { activeMatch, blockUser, listBlocks, swapState, unblock, unmatch } from "../_crush.js";
+import { activeMatch, blockUser, cleanContact, listBlocks, swapState, unblock, unmatch } from "../_crush.js";
 
 export const runtime = "nodejs";
 
-// Your current match: who, how long is left, number swap, and block/report.
+// Your current match: who, how long is left, sharing contact details, and block/report.
 export async function POST(req) {
   let me;
   try { me = await requireStudent(req); } catch (r) { return r; }
@@ -35,7 +35,12 @@ export async function POST(req) {
     return json({ ok: true });
   }
 
-  const swap = await swapState(db, match, me.uid, { agree: body.action === "swap" });
+  let contact = null;
+  if (body.action === "swap") {
+    contact = cleanContact(body.contact);
+    if (!contact) return json({ error: "bad-contact" }, 400);
+  }
+  const swap = await swapState(db, match, me.uid, { contact });
   return json({
     match: { partnerName: match.data.names[match.other] || "Your match", expiresAt: match.data.expiresAt, createdAt: match.data.createdAt },
     swap,

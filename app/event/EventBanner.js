@@ -58,7 +58,7 @@ export function EventBanner() {
       ) : confirming ? (
         <div>
           <p className="font-semibold text-rose-950">Enter to win a date with {EVENT.person}?</p>
-          <p className="mt-1 text-sm text-stone-600">Your name will be visible to the people running this event, who will choose one person. If it&apos;s you, they&apos;ll use the phone number or email on your account to reach you. Your picks are never part of this and stay private. You can withdraw any time.</p>
+          <p className="mt-1 text-sm text-stone-600">Your name will be visible to the people running this event, who will choose one person. If it&apos;s you, they&apos;ll use the email on your account to reach you. Your picks are never part of this and stay private. You can withdraw any time.</p>
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
           <div className="mt-3 flex gap-2">
             <button onClick={enter} disabled={busy} className={`${btn} !px-4 !py-1.5 text-sm`}>{busy ? "Entering…" : "Confirm entry"}</button>

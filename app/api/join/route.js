@@ -15,10 +15,7 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return json({ error: "bad-request" }, 400); }
   const name = String(body?.name || "").trim().replace(/\s+/g, " ");
-  const phone = String(body?.phone || "").trim();
   if (name.length < 3 || name.length > 80 || name.split(" ").length < 2 || !/^[\p{L}][\p{L}'’.\- ]+$/u.test(name)) return json({ error: "bad-name" }, 400);
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) return json({ error: "bad-phone" }, 400);
   if (!(await allow(db, `join_${emailId(ipOf(req))}`, { max: 20, windowMs: 60 * 60 * 1000 }))) return json({ error: "too-many" }, 429);
 
   const userRef = db.collection("users").doc(me.uid);
@@ -38,7 +35,7 @@ export async function POST(req) {
   }
 
   const key = nameKey(name);
-  await userRef.set({ name, email: me.email, phone, createdAt: nowMs(), invitedBy });
+  await userRef.set({ name, email: me.email, createdAt: nowMs(), invitedBy });
   await db.collection("directory").doc(me.uid).set({ name, nameKey: key });
   await db.collection("emailIndex").doc(emailHmac(me.email)).set({ uid: me.uid });
   await db.collection("meta").doc("stats").set(

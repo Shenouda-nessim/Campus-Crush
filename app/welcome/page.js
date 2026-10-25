@@ -10,7 +10,6 @@ export default function Welcome() {
   const router = useRouter();
   const { user, ready } = useAuth();
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [invite, setInvite] = useState("");
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
@@ -29,12 +28,11 @@ export default function Welcome() {
   const submit = async (e) => {
     e.preventDefault();
     if (name.trim().split(/\s+/).length < 2) return setError("Enter your first and last name.");
-    if (phone.replace(/\D/g, "").length < 10) return setError("Enter a valid phone number.");
     if (!agree) return setError("Please confirm the box to continue.");
     setError("");
     setBusy(true);
     try {
-      await joinApp({ name, phone, invite });
+      await joinApp({ name, invite });
       clearPending();
       try { sessionStorage.removeItem("cc_invite"); } catch {}
       router.replace("/pick");
@@ -42,7 +40,6 @@ export default function Welcome() {
       const c = err?.code;
       setError(
         c === "bad-name" ? "Enter your real first and last name."
-        : c === "bad-phone" ? "Enter a valid phone number."
         : c === "too-many" ? "Too many tries. Please wait a bit and try again."
         : "We couldn't create your account. Please try again."
       );
@@ -60,10 +57,6 @@ export default function Welcome() {
           <h1 className="text-lg font-bold">Welcome. One last step.</h1>
           <p className="text-sm text-stone-600">Use your real name. It&apos;s how the person you pick can find you, and it can&apos;t be changed later.</p>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" autoComplete="name" className={field} />
-          <div>
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" autoComplete="tel" className={field} />
-            <p className="mt-1 text-xs text-stone-500">Only shared with a match, and only if you both choose to swap numbers.</p>
-          </div>
           <label className="flex items-start gap-2 text-xs text-stone-600">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-rose-600" />
             <span>

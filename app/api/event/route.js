@@ -56,7 +56,7 @@ export async function POST(req) {
     const u = (await db.collection("users").doc(target).get()).data() || {};
     if (chosen) await notifyChosen(db, target, u.email);
     // Contact details are shown to organizers only for the person they chose.
-    return json({ ok: true, contact: chosen ? { name: u.name || "", phone: u.phone || "", email: u.email || "" } : null });
+    return json({ ok: true, contact: chosen ? { name: u.name || "", email: u.email || "" } : null });
   }
 
   return json({ error: "bad-request" }, 400);
