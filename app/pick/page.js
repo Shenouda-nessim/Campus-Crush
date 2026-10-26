@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, field } from "../lib";
-import { DeleteAccount } from "../DeleteAccount";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
@@ -20,6 +19,9 @@ const INVITE_TEXT = "Lehigh students only. Join:";
 const ico = { className: "h-5 w-5", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", viewBox: "0 0 24 24", "aria-hidden": true };
 const BellIcon = ({ off }) => (
   <svg {...ico}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" />{off && <path d="M4 4l16 16" />}</svg>
+);
+const GearIcon = () => (
+  <svg {...ico}><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></svg>
 );
 const ShareIcon = () => (
   <svg {...ico}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M19 8v6M16 11h6" /></svg>
@@ -228,6 +230,7 @@ export default function Pick() {
   const push = usePush(show, user?.uid);
   const { inv, invite } = useInvite(show);
   const [picks, setPicks] = useState(undefined);
+  const [max, setMax] = useState(5);                // null means no limit
   const [match, setMatch] = useState(null);
   const [askOpen, setAskOpen] = useState(false);
   const [offer, setOffer] = useState(null);          // { first, last, email }: invite this person anonymously?
@@ -261,6 +264,7 @@ export default function Pick() {
       const local = labels();
       for (const x of r.picks) if (!x.label && local[x.id]) { labelPick(x.id, local[x.id]).catch(() => {}); x.label = local[x.id]; }
       setPicks(r.picks);
+      if (r.max !== undefined) setMax(r.max);
     }).catch(() => live && setPicks([]));
     refreshMatch();
     // A match can happen at any moment, so check again now and then and whenever you come back to the tab.
@@ -314,7 +318,7 @@ export default function Pick() {
   };
 
   const map = labels();
-  const full = picks.length >= 5;
+  const full = max !== null && picks.length >= max;
   const matched = !!match;
   const held = picks.filter((p) => p.paused).length;
 
@@ -360,6 +364,7 @@ export default function Pick() {
           <BellIcon off={push.state !== "on"} />
         </IconButton>
         <IconButton label="Invite friends" onClick={invite}><ShareIcon /></IconButton>
+        <IconButton label="Settings" onClick={() => router.push("/settings")}><GearIcon /></IconButton>
       </Header>
 
       <div className="space-y-4">
@@ -393,20 +398,19 @@ export default function Pick() {
           <div className={picks.length > 0 ? "mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7" : ""}>
             <div className="flex items-baseline justify-between gap-3">
               <h1 className="text-xl font-bold">Who&apos;s on your mind?</h1>
-              <span className="text-xs font-semibold text-stone-500">{picks.length} of 5 added</span>
+              <span className="text-xs font-semibold text-stone-500">{max === null ? `${picks.length} added` : `${picks.length} of ${max} added`}</span>
             </div>
             <div className="mt-3"><AddForm full={full} matched={matched} onAdded={added} /></div>
           </div>
         </section>
 
         <p className="text-center text-sm text-stone-500">
-          Know someone who might pick you?{" "}
-          <button onClick={invite} className="font-semibold text-rose-700 underline">Invite friends</button>
+          {BRAND} is better with more people.{" "}
+          <button onClick={invite} className="font-semibold text-rose-700 underline">Invite your friends</button>
           {inv?.uses > 0 && <span className="text-stone-400"> · {inv.uses} joined with your link</span>}
         </p>
       </div>
       <Blocked show={show} />
-      <DeleteAccount />
     </Shell>
   );
 }

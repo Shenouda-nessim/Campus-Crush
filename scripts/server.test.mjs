@@ -548,6 +548,22 @@ test("a crush saved by the old design becomes a pick", async () => {
   assert.equal((await pick(b, "Ann", "Legacy", { email: "u39@lehigh.edu" })).body.matched, true);
 });
 
+test("someone on the unlimited list can pick past 5 and past 7 a week; everyone else can't", async () => {
+  setNow(T0);
+  process.env.UNLIMITED_PICKS_EMAILS = "u80@lehigh.edu";
+  const vip = await member("u80", "Vee Unlimited");
+  const reg = await member("u81", "Reg Ular");
+  const names = ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff", "Gg", "Hh", "Ii"];
+  for (const n of names) assert.equal((await pick(vip, n, "Person" + n)).status, 200, "unlimited member adding " + n);
+  const l = (await call("crush", "POST", vip.token, { action: "list" })).body;
+  assert.equal(l.picks.length, 9);
+  assert.equal(l.max, null);
+  assert.equal((await call("crush", "POST", reg.token, { action: "list" })).body.max, 5);
+  for (const n of names.slice(0, 5)) await pick(reg, n, "Other" + n);
+  assert.equal((await pick(reg, "Zz", "OtherZz")).body.error, "full");
+  delete process.env.UNLIMITED_PICKS_EMAILS;
+});
+
 test("being picked sends a nameless push, at most one a day, and nothing for people not on the app", async () => {
   setNow(T0);
   process.env.PUSH_DRY_RUN = "1";

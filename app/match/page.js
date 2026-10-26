@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, ghost, field } from "../lib";
-import { DeleteAccount } from "../DeleteAccount";
 import { blockMatch, getMatch, reportMatch, shareContact, unmatchMatch, useAuth } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -219,7 +218,6 @@ export default function Match() {
 
         <Safety first={first} onBlocked={() => router.replace("/pick")} />
       </div>
-      <DeleteAccount />
     </Shell>
   );
 }

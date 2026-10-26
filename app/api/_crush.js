@@ -32,6 +32,14 @@ export async function isBlockedEither(db, a, b) {
 // them, nobody is told), and they can add each one back, with one tap, once the match is over. Nothing here tells the caller whether a person is a member.
 export const MAX_PICKS = 5;
 export const PICKS_PER_WEEK = 7;
+// A few people (set in UNLIMITED_PICKS_EMAILS, comma separated) can keep as many picks as they like.
+const unlimitedList = () => (process.env.UNLIMITED_PICKS_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+async function maxPicksFor(db, uid) {
+  const list = unlimitedList();
+  if (!list.length) return MAX_PICKS;
+  const email = String((await db.collection("users").doc(uid).get()).data()?.email || "").toLowerCase();
+  return list.includes(email) ? null : MAX_PICKS;   // null = no limit
+}
 
 async function allPicks(db, uid) {
   const snap = await db.collection("picks").where("from", "==", uid).get();
@@ -57,7 +65,7 @@ export async function listPicks(db, uid) {
   await migrateLegacy(db, uid);
   const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt)
     .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null }));
-  return { picks, max: MAX_PICKS };
+  return { picks, max: await maxPicksFor(db, uid) };
 }
 
 export async function addPick(db, uid, { name, email }) {
@@ -79,8 +87,9 @@ export async function addPick(db, uid, { name, email }) {
     if (!dup.label) await db.collection("picks").doc(dup.id).update({ label: sealLabel(uid, name) });
     return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
   }
-  if (mine.length >= MAX_PICKS) return { error: "full" };
-  if (!(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
+  const cap = await maxPicksFor(db, uid);
+  if (cap !== null && mine.length >= cap) return { error: "full" };
+  if (cap !== null && !(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
 
   await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now, label: sealLabel(uid, name) });
   await bump(db, "picks");
