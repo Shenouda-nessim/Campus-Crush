@@ -139,7 +139,9 @@ test("a mutual pick becomes a match instantly, and both are told without names",
   const b = await member("u4", "Bob Mutual");
   assert.equal((await pick(a, "Bob", "Mutual", { email: "u4@lehigh.edu" })).body.matched, false);
   assert.equal((await matchOf(a)).body.match, null);
-  assert.equal(sent.length, 0);
+  assert.equal(sent.length, 0);                                        // the alert for a pick waits in the app, not in email
+  assert.equal((await call("crush", "POST", b.token, { action: "alerts" })).body.count, 1);
+  assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 0);
   assert.equal((await pick(b, "Ann", "Mutual", { email: "u3@lehigh.edu" })).body.matched, true);   // no waiting
   const m = (await matchOf(a)).body.match;
   assert.equal(m.partnerName, "Bob Mutual");
@@ -544,6 +546,33 @@ test("a crush saved by the old design becomes a pick", async () => {
   assert.equal((await picksOf(a)).length, 1);
   assert.equal((await db.collection("crushes").doc(a.uid).get()).exists, false);
   assert.equal((await pick(b, "Ann", "Legacy", { email: "u39@lehigh.edu" })).body.matched, true);
+});
+
+test("being picked sends a nameless push, at most one a day, and nothing for people not on the app", async () => {
+  setNow(T0);
+  process.env.PUSH_DRY_RUN = "1";
+  const a = await member("u70", "Dana Alerted");
+  const b = await member("u71", "Eli Picker");
+  const c = await member("u72", "Fay Picker");
+  await call("push", "POST", a.token, { action: "subscribe", subscription: { endpoint: "https://push.example/dana", keys: { p256dh: "k", auth: "a" } } });
+  globalThis.__pushLog = [];
+  await pick(b, "Dana", "Alerted", { email: "u70@lehigh.edu" });
+  assert.equal(globalThis.__pushLog.length, 1);
+  assert.equal(globalThis.__pushLog[0].payload.title, "Someone thought you were interesting");
+  assert.ok(!/Eli|Fay|Picker/.test(JSON.stringify(globalThis.__pushLog[0].payload)), "the alert must not name the picker");
+  assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 1);
+  await pick(c, "Dana", "Alerted", { email: "u70@lehigh.edu" });
+  assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 2);   // one per person who picked her
+  assert.equal(globalThis.__pushLog.length, 2);                        // a different person picking her alerts her again
+  const id = (await call("crush", "POST", b.token, { action: "list" })).body.picks[0].id;
+  await call("crush", "POST", b.token, { action: "remove", id });
+  await pick(b, "Dana", "Alerted", { email: "u70@lehigh.edu" });
+  assert.equal(globalThis.__pushLog.length, 2);                        // the same person re-adding doesn't repeat it
+  await pick(b, "Nobody", "Joined", { email: "nobody-joined@lehigh.edu" });
+  assert.equal(globalThis.__pushLog.length, 2);                        // not a member: nothing to alert
+  await call("crush", "POST", a.token, { action: "alerts-clear" });
+  assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 0);
+  delete process.env.PUSH_DRY_RUN;
 });
 
 test("web push: subscribe, get the instant match notification (names nobody), unsubscribe", async () => {

@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { emailHmac, json, requireStudent } from "../_server.js";
-import { purge } from "../_crush.js";
+import { clearAlerts, purge } from "../_crush.js";
 import { weekKey } from "../../schedule.js";
 
 export const runtime = "nodejs";
@@ -17,6 +17,7 @@ export async function POST(req) {
   await purge(db.collection("blocks").where("blocker", "==", uid));
   await purge(db.collection("invites").where("by", "==", uid).where("used", "==", false));
   await purge(db.collection("picks").where("from", "==", uid));
+  await clearAlerts(db, uid);
   // Anyone whose saved pick pointed at this account is simply left waiting again.
   const pointing = await db.collection("picks").where("toUid", "==", uid).get();
   for (const d of pointing.docs) await d.ref.update({ toUid: null });

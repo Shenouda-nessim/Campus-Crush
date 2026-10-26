@@ -116,6 +116,8 @@ export const eventWithdraw = () => api("/api/event", { action: "withdraw" });
 export const eventAdminList = () => api("/api/event", { action: "admin-list" });
 export const eventAdminChoose = (id, chosen = true) => api("/api/event", { action: "admin-choose", id, chosen });
 export const listPicks = () => api("/api/crush", { action: "list" });
+export const listAlerts = () => api("/api/crush", { action: "alerts" });
+export const clearAlerts = () => api("/api/crush", { action: "alerts-clear" });
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });
 export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });

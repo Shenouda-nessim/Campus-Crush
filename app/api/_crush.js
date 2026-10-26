@@ -85,8 +85,31 @@ export async function addPick(db, uid, { name, email }) {
   await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now, label: sealLabel(uid, name) });
   await bump(db, "picks");
   const matched = !!(await tryMatch(db, uid, now));
+  if (!matched && toUid) await notifyPicked(db, uid, toUid);
   return { id, matched };
 }
+
+// Tells a member that someone picked them, without saying who. Every person who picks them sends one alert, but the same
+// person only ever sends one (removing and re-adding doesn't repeat it), a member gets at most 10 a day, and nothing is
+// sent when either side has blocked the other. The alert waits inside the app (and is pushed if they turned
+// notifications on). It never changes what the picker sees.
+async function notifyPicked(db, from, toUid) {
+  try {
+    if (await isBlockedEither(db, from, toUid)) return;
+    if (!(await allow(db, `picked_pair_${from}_${toUid}`, { max: 1, windowMs: 365 * DAY }))) return;
+    if (!(await allow(db, `picked_alert_${toUid}`, { max: 10, windowMs: DAY }))) return;
+    await db.collection("alerts").add({ to: toUid, at: nowMs() });
+    if (pushConfigured()) await pushToUser(db, toUid, { title: "Someone thought you were interesting", body: `Open ${BRAND} to pick who you're curious about.`, url: "/pick" });
+  } catch {}
+}
+
+// The in-app alerts waiting for a member. Only a count and times, never anything about who.
+export async function listAlerts(db, uid) {
+  const snap = await db.collection("alerts").where("to", "==", uid).get();
+  return { count: snap.size };
+}
+
+export const clearAlerts = (db, uid) => purge(db.collection("alerts").where("to", "==", uid));
 
 // Adds a held pick back after a match has ended. It can match right away if they still have you picked.
 export async function resumePick(db, uid, id) {

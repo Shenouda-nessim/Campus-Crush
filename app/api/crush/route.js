@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, cleanHint, labelPick, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
+import { addPick, clearAlerts, cleanHint, labelPick, listAlerts, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -18,6 +18,9 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "bad-request" }, 400); }
 
   if (body?.action === "list") return json(await listPicks(db, me.uid));
+
+  if (body?.action === "alerts") return json(await listAlerts(db, me.uid));
+  if (body?.action === "alerts-clear") { await clearAlerts(db, me.uid); return json({ ok: true }); }
 
   if (body?.action === "resume") {
     const r = await resumePick(db, me.uid, body.id);

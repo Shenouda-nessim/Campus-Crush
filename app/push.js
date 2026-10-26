@@ -18,14 +18,21 @@ export async function pushState() {
   if (isIos() && !isInstalled()) return "ios-install";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unavailable";
   if (Notification.permission === "denied") return "blocked";
+  let sub = null;
   try {
     const reg = await navigator.serviceWorker.getRegistration("/");
-    const sub = await reg?.pushManager.getSubscription();
-    if (!sub) return "off";
+    sub = await reg?.pushManager.getSubscription();
+  } catch {}
+  if (!sub) return "off";
+  // This device is subscribed. Only call it off if the server clearly says so; if we can't reach the server right now
+  // (like while the app is still opening), keep showing it as on instead of flipping the bell off.
+  try {
     const s = await callApi("/api/push", { action: "status" });
-    return s.enabled ? "on" : "off";
+    if (s.enabled) return "on";
+    await callApi("/api/push", { action: "subscribe", subscription: sub.toJSON() }); // the server lost it; save it again
+    return "on";
   } catch {
-    return "off";
+    return "on";
   }
 }
 

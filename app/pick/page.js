@@ -6,7 +6,7 @@ import { DeleteAccount } from "../DeleteAccount";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
-import { addPick, getInvites, getMatch, isLehighEmail, labelPick, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
+import { addPick, clearAlerts, getInvites, getMatch, isLehighEmail, labelPick, listAlerts, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -46,14 +46,15 @@ function useToast() {
 }
 
 // Notifications: asks nicely after your first pick, and the bell in the header turns them on or off any time.
-function usePush(show) {
+function usePush(show, uid) {
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { pushState().then(setState).catch(() => setState("unavailable")); }, []);
+  // Wait until we know who is signed in, or the check can't reach the server and wrongly shows notifications as off.
+  useEffect(() => { if (uid) pushState().then(setState).catch(() => setState("unavailable")); }, [uid]);
 
   const turnOn = async () => {
     setBusy(true);
-    try { await enablePush(); setState("on"); show("Notifications on. We'll tell you the moment you match."); }
+    try { await enablePush(); setState("on"); show("Notifications on. We'll tell you when someone picks you or you match."); }
     catch (e) {
       if (e?.code === "denied") setState("blocked");
       show(e?.code === "denied" ? "Notifications are blocked. Turn them on in your browser or phone settings." : "We couldn't turn that on. Please try again.");
@@ -169,7 +170,7 @@ function AddForm({ full, matched, onAdded }) {
         r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
-        : "Saved. Turn on notifications to know the moment you match.";
+        : "Saved.";
       const offer = validEmail && !(note && validEmail) && !r.matched ? { first: first.trim(), last: last.trim(), email: email.trim().toLowerCase() } : null;
       setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
       onAdded(msg, r.matched, offer);
@@ -224,7 +225,7 @@ export default function Pick() {
   const router = useRouter();
   const { user, ready } = useAuth();
   const [toast, show] = useToast();
-  const push = usePush(show);
+  const push = usePush(show, user?.uid);
   const { inv, invite } = useInvite(show);
   const [picks, setPicks] = useState(undefined);
   const [match, setMatch] = useState(null);
@@ -233,8 +234,8 @@ export default function Pick() {
   const [offerHint, setOfferHint] = useState("");
   const [offerBusy, setOfferBusy] = useState(false);
   const [offerError, setOfferError] = useState("");
-  const [askAfterOffer, setAskAfterOffer] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [alerts, setAlerts] = useState(0);
 
   useEffect(() => {
     if (!ready) return;
@@ -242,7 +243,16 @@ export default function Pick() {
     else if (!user.hasProfile) router.replace("/welcome");
   }, [ready, user, router]);
 
-  const refreshMatch = useCallback(() => getMatch().then((r) => setMatch(r.match)).catch(() => {}), []);
+  // Ask about notifications once, the first time they land here, since now there's a reason: knowing when someone picks them.
+  useEffect(() => {
+    if (!user?.hasProfile) return;
+    if ((push.state === "off" || push.state === "ios-install") && read(ASKED) !== "1") { write(ASKED, "1"); setAskOpen(true); }
+  }, [user, push.state]);
+
+  const refreshMatch = useCallback(() => {
+    listAlerts().then((r) => setAlerts(r.count)).catch(() => {});
+    return getMatch().then((r) => setMatch(r.match)).catch(() => {});
+  }, []);
   useEffect(() => {
     if (!user?.hasProfile) return;
     let live = true;
@@ -280,10 +290,7 @@ export default function Pick() {
     } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
-  const closeOffer = () => {
-    setOffer(null); setOfferHint(""); setOfferError("");
-    if (askAfterOffer) { setAskAfterOffer(false); setAskOpen(true); }
-  };
+  const closeOffer = () => { setOffer(null); setOfferHint(""); setOfferError(""); };
   const sendOffer = async () => {
     setOfferBusy(true); setOfferError("");
     try {
@@ -301,11 +308,7 @@ export default function Pick() {
   };
   const added = async (msg, matched, noteOffer) => {
     show(msg);
-    // Ask about notifications once, right after the first save (after the note offer, if there is one).
-    const askPush = (push.state === "off" || push.state === "ios-install") && read(ASKED) !== "1";
-    if (askPush) write(ASKED, "1");
-    if (noteOffer) { setOffer(noteOffer); setAskAfterOffer(askPush); }
-    else if (askPush) setAskOpen(true);
+    if (noteOffer) setOffer(noteOffer);
     try { setPicks((await listPicks()).picks); } catch {}
     if (matched) refreshMatch();
   };
@@ -339,11 +342,11 @@ export default function Pick() {
       {askOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">
-            <h2 className="text-lg font-bold text-rose-950">Want to know the moment you match?</h2>
+            <h2 className="text-lg font-bold text-rose-950">Want to know when someone picks you?</h2>
             {push.state === "ios-install" ? (
               <p className="mt-2 text-sm text-stone-600">On iPhone, notifications work once {BRAND} is on your Home Screen. In Safari, tap the Share button, then <b>Add to Home Screen</b>, then open {BRAND} from the new icon and tap the bell.</p>
             ) : (
-              <p className="mt-2 text-sm text-stone-600">Turn on notifications and we&apos;ll tell you right away. It never says who, just that there&apos;s news.</p>
+              <p className="mt-2 text-sm text-stone-600">Turn on notifications and we&apos;ll tell you the moment someone thinks you&apos;re interesting, or you match. It never says who, just that there&apos;s news.</p>
             )}
             <div className="mt-4 flex gap-2">
               {push.state === "off" && <button onClick={async () => { await push.turnOn(); setAskOpen(false); }} disabled={push.busy} className={`${btn} flex-1`}>Turn on notifications</button>}
@@ -369,21 +372,29 @@ export default function Pick() {
           </section>
         )}
 
-        <section className={`${card} md:grid md:grid-cols-2 md:gap-0 md:p-0`}>
-          <div className="md:p-7">
-            <h1 className="text-xl font-bold">Your picks</h1>
-            {picks.length > 0 ? (
+        {alerts > 0 && (
+          <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
+            <h2 className="text-lg font-bold text-rose-950">{alerts === 1 ? "Someone thought you were interesting" : `${alerts} people thought you were interesting`}</h2>
+            <p className="mt-1 text-sm text-stone-600">We can&apos;t tell you who. If you pick them too, you&apos;ll both know right away.</p>
+            <button onClick={() => { setAlerts(0); clearAlerts().catch(() => {}); }} className="mt-3 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Dismiss</button>
+          </section>
+        )}
+
+        <section className={`${card} ${picks.length > 0 ? "md:grid md:grid-cols-2 md:gap-0 md:p-0" : ""}`}>
+          {picks.length > 0 && (
+            <div className="md:p-7">
+              <h2 className="text-xl font-bold">Your picks</h2>
               <ul className="mt-3 divide-y divide-rose-100">
                 {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
               </ul>
-            ) : (
-              <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm text-stone-600">Talking to someone more lately? Add their name.</p>
-            )}
-            {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
-            <p className="mt-3 text-xs text-stone-500">{picks.length} of 5 used. The first person to pick you back becomes your match, and your other picks go on hold until that match ends. Only you can see your picks.</p>
-          </div>
-          <div className="mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7">
-            <h2 className="text-lg font-bold">Who&apos;s on your mind?</h2>
+              {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
+            </div>
+          )}
+          <div className={picks.length > 0 ? "mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7" : ""}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h1 className="text-xl font-bold">Who&apos;s on your mind?</h1>
+              <span className="text-xs font-semibold text-stone-500">{picks.length} of 5 added</span>
+            </div>
             <div className="mt-3"><AddForm full={full} matched={matched} onAdded={added} /></div>
           </div>
         </section>
