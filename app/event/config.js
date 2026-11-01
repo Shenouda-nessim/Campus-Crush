@@ -5,7 +5,7 @@
 // To switch it off right away: set `on` to false and deploy. To remove it for good: delete those files and lines, and
 // delete the `eventEntries` collection in the database (the daily cleanup also deletes it a week after the event).
 export const EVENT = {
-  on: true,
+  on: false,
   id: "dev",
   person: "Dev R. Gupta",
   closesAt: Date.parse("2026-10-30T22:00:00Z"), // Friday, October 30, 6 PM Eastern
