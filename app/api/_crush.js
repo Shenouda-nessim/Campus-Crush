@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import {
-  LEHIGH, allow, appUrl, bump, openLabel, sealLabel, emailHmac, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, sendMail,
+  LEHIGH, allow, appUrl, bump, openLabel, sealLabel, emailHmac, hintNewsEmail, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, scramble, sendMail,
   unsubHeaders, unsubUrl,
 } from "./_server.js";
 import { BRAND } from "../brand.js";
 import { isFullName, nameKey } from "../nameKey.js";
+import { HINT_QUESTIONS } from "../hintQuestions.js";
 import { MATCH_WINDOW_MS } from "../schedule.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -119,6 +120,135 @@ export async function listAlerts(db, uid) {
 }
 
 export const clearAlerts = (db, uid) => purge(db.collection("alerts").where("to", "==", uid));
+
+// ---------------- Hints ----------------
+// Someone who got the "thought you were interesting" alert can ask for a hint. The request goes to the people who
+// currently have them picked, and each of those people can answer it with yes/no questions and/or a short line.
+// Neither side ever sees the other's name. One request per pair, ever, so nobody can be pestered, and a request only
+// exists because the asker chose to send it. The picker only finds out someone is a member when that happens.
+// The id is scrambled, because it is sent to the app: it must not contain either person's account id.
+const hintDoc = (db, crush, picker) => db.collection("hintRequests").doc(scramble("hint", `${crush}|${picker}`));
+
+// Push plus a short email that says nothing about who or what, for people who never turned on notifications.
+async function hintNews(db, uid, kind, push) {
+  try { if (pushConfigured()) await pushToUser(db, uid, push); } catch {}
+  try {
+    if (!mailConfigured()) return;
+    const email = (await db.collection("users").doc(uid).get()).data()?.email;
+    if (!email || (await db.collection("suppress").doc(emailHmac(email)).get()).exists) return;
+    if (!(await allow(db, `hintmail_${uid}`, { max: 3, windowMs: DAY }))) return;
+    const unsub = unsubUrl(email);
+    await sendMail({ to: email, ...hintNewsEmail(unsub, kind), headers: unsubHeaders(unsub) });
+  } catch {}
+}
+
+// question: an optional line the asker writes for the sender to answer (already checked with cleanHint).
+export async function requestHints(db, uid, question = "") {
+  if (!(await allow(db, `hintreq_${uid}`, { max: 10, windowMs: DAY }))) return { error: "too-many" };
+  const snap = await db.collection("picks").where("toUid", "==", uid).where("active", "==", true).get();
+  const pickers = [...new Set(snap.docs.map((d) => d.data().from))].filter((p) => p && p !== uid).slice(0, 20);
+  let sent = 0;
+  for (const picker of pickers) {
+    if (await isBlockedEither(db, uid, picker)) continue;
+    const ref = hintDoc(db, uid, picker);
+    if ((await ref.get()).exists) continue;
+    await ref.set({ crush: uid, picker, at: nowMs(), status: "open", question });
+    sent++;
+    await hintNews(db, picker, "ask", { title: "Someone wants a hint", body: `Someone you picked on ${BRAND} is curious. Send a hint, they'll never see your name.`, url: "/pick" });
+  }
+  return { sent };
+}
+
+// What this member has waiting: requests they can answer, and hints sent to them.
+export async function hintInbox(db, uid) {
+  const [asked, got, pickedMe] = await Promise.all([
+    db.collection("hintRequests").where("picker", "==", uid).get(),
+    db.collection("hintRequests").where("crush", "==", uid).get(),
+    db.collection("picks").where("toUid", "==", uid).where("active", "==", true).get(),
+  ]);
+  const asks = asked.docs.filter((d) => d.data().status === "open").sort((x, y) => x.data().at - y.data().at).map((d) => ({ id: d.id, question: d.data().question || "" }));
+  const hints = got.docs.filter((d) => d.data().status === "sent" && !d.data().hidden)
+    .sort((x, y) => y.data().answeredAt - x.data().answeredAt)
+    .map((d) => ({ id: d.id, answers: d.data().answers || [], text: d.data().text || "", question: d.data().question || "", answer: d.data().answer || null }));
+  const asking = new Set(got.docs.map((d) => d.id));
+  const canRequest = pickedMe.docs.some((p) => p.data().from !== uid && !asking.has(hintDoc(db, uid, p.data().from).id));
+  return { asks, hints, canRequest, requested: got.size > 0 };
+}
+
+export async function sendHint(db, uid, id, { answers, text, answer }) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().picker !== uid || s.data().status !== "open") return { error: "not-found" };
+  const crush = s.data().crush;
+  if (await isBlockedEither(db, uid, crush)) return { error: "not-found" };
+  const clean = HINT_QUESTIONS.filter((q) => typeof answers?.[q.id] === "boolean").map((q) => ({ q: q.id, a: answers[q.id] }));
+  const hint = cleanHint(text);
+  if (hint === null) return { error: "bad-hint" };
+  const reply = s.data().question && (answer === "yes" || answer === "no") ? answer : null;
+  if (!clean.length && !hint && !reply) return { error: "empty" };
+  await ref.update({ status: "sent", answers: clean, text: hint, answer: reply, answeredAt: nowMs() });
+  await hintNews(db, crush, "hint", { title: "You got a hint", body: `Open ${BRAND} to see a hint about who picked you.`, url: "/pick" });
+  return { ok: true };
+}
+
+// The picker says "not now". The asker is never told.
+export async function declineHint(db, uid, id) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (s.exists && s.data().picker === uid && s.data().status === "open") await ref.update({ status: "declined" });
+}
+
+// The asker dismisses a hint they've read.
+export async function hideHint(db, uid, id) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (s.exists && s.data().crush === uid) await ref.update({ hidden: true });
+}
+
+// A question is about a class, place or time, not a person. A capital letter in the middle of a sentence usually means a
+// name ("are you Sarah?"), so those are turned away, except days, months, "I" and Lehigh. Lowercase names can still slip
+// through, which is fine: the other person sees the question first and can simply not answer.
+const NOT_NAMES = new Set(["I", "I'm", "I'd", "I'll", "I've", "Lehigh", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+  "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
+export function cleanQuestion(raw) {
+  const q = cleanHint(raw);
+  if (!q) return q;
+  const words = q.split(" ");
+  const nameLike = words.some((w, i) => {
+    const bare = w.replace(/[?.,!;:]+$/, "");
+    return i > 0 && /^[A-Z][a-z']+$/.test(bare) && !NOT_NAMES.has(bare);
+  });
+  return nameLike ? null : q;
+}
+
+// The asker reports a hint. It is passed to the organizers with what was said, and the sender is blocked and the hint removed.
+export async function reportHint(db, uid, id) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().crush !== uid) return;
+  const d = s.data();
+  await db.collection("reports").add({ reporter: uid, target: d.picker, reason: "Reported hint", hint: { question: d.question || "", answer: d.answer || null, text: d.text || "", answers: d.answers || [] }, createdAt: nowMs() });
+  await blockUser(db, uid, d.picker, "Someone who sent a hint");
+  await ref.delete();
+}
+
+// The picker blocks whoever asked, without ever learning who it was.
+export async function blockAsker(db, uid, id) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().picker !== uid) return;
+  await blockUser(db, uid, s.data().crush, "Someone who asked for a hint");
+  await ref.delete();
+}
+
+// The asker blocks whoever sent a hint, without ever learning who it was.
+export async function blockHinter(db, uid, id) {
+  const ref = db.collection("hintRequests").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().crush !== uid) return;
+  await blockUser(db, uid, s.data().picker, "Someone who sent a hint");
+  await ref.delete();
+}
 
 // Adds a held pick back after a match has ended. It can match right away if they still have you picked.
 export async function resumePick(db, uid, id) {

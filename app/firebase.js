@@ -118,6 +118,14 @@ export const eventAdminChoose = (id, chosen = true) => api("/api/event", { actio
 export const listPicks = () => api("/api/crush", { action: "list" });
 export const listAlerts = () => api("/api/crush", { action: "alerts" });
 export const clearAlerts = () => api("/api/crush", { action: "alerts-clear" });
+export const getHints = () => api("/api/crush", { action: "hints" });
+export const requestHint = (question) => api("/api/crush", { action: "hint-request", question });
+export const sendHint = (id, data) => api("/api/crush", { action: "hint-send", id, ...data });
+export const declineHint = (id) => api("/api/crush", { action: "hint-decline", id });
+export const hideHint = (id) => api("/api/crush", { action: "hint-hide", id });
+export const blockHinter = (id) => api("/api/crush", { action: "hint-block", id });
+export const reportHint = (id) => api("/api/crush", { action: "hint-report", id });
+export const blockAsker = (id) => api("/api/crush", { action: "hint-block-asker", id });
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });
 export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });

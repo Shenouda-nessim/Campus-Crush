@@ -5,7 +5,8 @@ import { Shell, Header, card, btn, field } from "../lib";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
-import { addPick, clearAlerts, getInvites, getMatch, isLehighEmail, labelPick, listAlerts, listBlocks, listPicks, removePick, resumePick, unblockUser, useAuth } from "../firebase";
+import { HINT_QUESTIONS } from "../hintQuestions";
+import { addPick, blockAsker, blockHinter, clearAlerts, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listAlerts, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -161,21 +162,19 @@ function AddForm({ full, matched, onAdded }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!first.trim() || !last.trim()) return setError("Enter their first and last name.");
-    if (email.trim() && !validEmail) return setError("Use their @lehigh.edu email, or leave it blank.");
-    if (note && !validEmail) return setError("Add their Lehigh email to send the anonymous note, or uncheck it.");
+    if (note && !validEmail) return setError("Add their @lehigh.edu email to send the anonymous note, or uncheck it.");
     setError("");
     setBusy(true);
     try {
-      const r = await addPick({ first: first.trim(), last: last.trim(), email: email.trim().toLowerCase(), note: note && validEmail, hint: note && validEmail ? hint.trim() : "" });
+      const r = await addPick({ first: first.trim(), last: last.trim(), email: note ? email.trim().toLowerCase() : "", note, hint: note ? hint.trim() : "" });
       const map = labels(); map[r.id] = `${first.trim()} ${last.trim()}`; write(LABELS, JSON.stringify(map));
       const msg =
         r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
         : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
         : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
         : "Saved.";
-      const offer = validEmail && !(note && validEmail) && !r.matched ? { first: first.trim(), last: last.trim(), email: email.trim().toLowerCase() } : null;
       setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
-      onAdded(msg, r.matched, offer);
+      onAdded(msg, r.matched);
     } catch (err) {
       const c = err?.code;
       setError(
@@ -199,17 +198,25 @@ function AddForm({ full, matched, onAdded }) {
         <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="off" className={field} />
         <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="off" className={field} />
       </div>
-      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email (recommended)" autoComplete="off" className={field} />
+      <p className="-mt-1 text-xs text-stone-500">Just a name is enough. Use the full name they signed up with, since a nickname might not match.</p>
       <label className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950">
         <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
           <b>Invite them to {BRAND} with an anonymous note</b>
           <span className="mt-0.5 block text-xs text-stone-500">They get an email: “Someone on {BRAND} connected with you.” You can add a hint. They never learn who. You can send one to a person once.</span>
-          {note && !validEmail && <span className="mt-1 block text-xs font-semibold text-rose-700">Add their Lehigh email above to send it.</span>}
         </span>
       </label>
       {note && (
-        <div>
+        <div className="space-y-3">
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email" autoComplete="off" className={field} />
+          <details className="text-xs text-stone-500">
+            <summary className="cursor-pointer font-semibold underline">Can&apos;t find their email?</summary>
+            <ol className="mt-2 list-decimal space-y-1 rounded-xl bg-rose-50 p-3 pl-7 text-stone-600">
+              <li>Open your Lehigh Gmail and tap <b>Compose</b>.</li>
+              <li>Start typing their name in the <b>To</b> field.</li>
+              <li>Their @lehigh.edu address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
+            </ol>
+          </details>
           <textarea
             value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
             placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} resize-none text-sm`}
@@ -223,6 +230,161 @@ function AddForm({ full, matched, onAdded }) {
   );
 }
 
+const HINT_ERRORS = {
+  "bad-hint": "That can't include links, emails or phone numbers, and must be 140 characters or less.",
+  "bad-question": "Leave out names. Ask about a class, place or time instead.",
+  empty: "Answer at least one thing, or write a line.",
+};
+
+function Modal({ label, onClose, children }) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-black/40 p-4" onClick={onClose}>
+      <div className="max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={label}>{children}</div>
+    </div>
+  );
+}
+
+// The crush asks for a hint, and can add one question of their own for the other person to answer.
+function RequestHintModal({ onClose, onSend }) {
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const go = async () => {
+    setBusy(true); setError("");
+    try { await onSend(question.trim()); } catch (e) { setError(HINT_ERRORS[e?.code] ? HINT_ERRORS[e.code] : e?.code === "too-many" ? "You've asked a lot today. Try again tomorrow." : "Something went wrong. Please try again."); setBusy(false); }
+  };
+  return (
+    <Modal label="Ask for a hint" onClose={onClose}>
+      <h2 className="text-lg font-bold text-rose-950">Ask for a hint</h2>
+      <p className="mt-2 text-sm text-stone-600">We&apos;ll ask the people who picked you. They can answer, and they&apos;ll never see your name. You can add one question of your own, like “are you in my Tuesday lecture?”</p>
+      <textarea
+        value={question} onChange={(e) => setQuestion(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+        placeholder="Your question (optional)" className={`${field} mt-3 resize-none text-sm`}
+      />
+      <p className="mt-1 text-xs text-stone-500">{question.length}/140. They can answer yes or no. No links or contact info.</p>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <div className="mt-4 flex gap-2">
+        <button onClick={go} disabled={busy} className={`${btn} flex-1`}>{busy ? "Sending…" : "Ask for a hint"}</button>
+        <button onClick={onClose} className="rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700">Cancel</button>
+      </div>
+    </Modal>
+  );
+}
+
+// The person who picked answers: tap yes or no on any of the questions, answer the question they were asked, and/or write a line.
+function HintComposer({ ask, onClose, onSent }) {
+  const [answers, setAnswers] = useState({});
+  const [reply, setReply] = useState(null);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const set = (id, v) => setAnswers((a) => (a[id] === v ? Object.fromEntries(Object.entries(a).filter(([k]) => k !== id)) : { ...a, [id]: v }));
+  const go = async () => {
+    setBusy(true); setError("");
+    try { await sendHint(ask.id, { answers, text: text.trim(), answer: reply }); onSent(); }
+    catch (e) { setError(HINT_ERRORS[e?.code] || "Something went wrong. Please try again."); setBusy(false); }
+  };
+  const pill = (on) => `rounded-full border px-3 py-1 text-xs font-semibold ${on ? "border-rose-600 bg-rose-600 text-white" : "border-rose-300 text-rose-700 hover:bg-rose-50"}`;
+  return (
+    <Modal label="Send a hint" onClose={onClose}>
+      <h2 className="text-lg font-bold text-rose-950">Send a hint</h2>
+      <p className="mt-2 text-sm text-stone-600">Someone you picked wants a clue. They won&apos;t see your name, and you can answer as little or as much as you like.</p>
+      {ask.question && (
+        <div className="mt-4 rounded-xl bg-rose-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">They asked</p>
+          <p className="mt-1 text-sm text-rose-950">“{ask.question}”</p>
+          <div className="mt-2 flex gap-2">
+            <button onClick={() => setReply(reply === "yes" ? null : "yes")} className={pill(reply === "yes")}>Yes</button>
+            <button onClick={() => setReply(reply === "no" ? null : "no")} className={pill(reply === "no")}>No</button>
+          </div>
+        </div>
+      )}
+      <ul className="mt-4 divide-y divide-rose-100">
+        {HINT_QUESTIONS.map((q) => (
+          <li key={q.id} className="flex items-center justify-between gap-3 py-2">
+            <span className="text-sm text-rose-950">{q.text}</span>
+            <span className="flex shrink-0 gap-1.5">
+              <button onClick={() => set(q.id, true)} className={pill(answers[q.id] === true)}>Yes</button>
+              <button onClick={() => set(q.id, false)} className={pill(answers[q.id] === false)}>No</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <textarea
+        value={text} onChange={(e) => setText(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+        placeholder="Or write your own hint (optional)" className={`${field} mt-3 resize-none text-sm`}
+      />
+      <p className="mt-1 text-xs text-stone-500">{text.length}/140. A hint, not a giveaway. No links or contact info.</p>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <div className="mt-4 flex gap-2">
+        <button onClick={go} disabled={busy} className={`${btn} flex-1`}>{busy ? "Sending…" : "Send hint"}</button>
+        <button onClick={onClose} className="rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700">Not now</button>
+      </div>
+    </Modal>
+  );
+}
+
+// A hint someone sent about who picked you. It never says who.
+function HintBody({ h, onHide, onBlock, onReport }) {
+  const said = h.answers.map((a) => ({ text: HINT_QUESTIONS.find((q) => q.id === a.q)?.text, yes: a.a })).filter((a) => a.text);
+  const link = "underline hover:text-rose-700";
+  return (
+    <div className="py-3 text-left">
+      {h.question && h.answer && <p className="text-sm text-rose-950">You asked “{h.question}”: <b>{h.answer === "yes" ? "Yes" : "No"}</b></p>}
+      {said.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-rose-950">
+          {said.map((a) => <li key={a.text}>{a.text}: <b>{a.yes ? "Yes" : "No"}</b></li>)}
+        </ul>
+      )}
+      {h.text && <p className="mt-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-950">“{h.text}”</p>}
+      <div className="mt-2 flex gap-4 text-xs font-semibold text-stone-500">
+        <button onClick={() => onHide(h.id)} className={link}>Dismiss</button>
+        <button onClick={() => onBlock(h.id)} className={link}>Block</button>
+        <button onClick={() => onReport(h.id)} className={link}>Report</button>
+      </div>
+    </div>
+  );
+}
+
+// Everything about hints lives in this one card, and the card only exists when there is something to do or read.
+function HintsPanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onBlock, onReport }) {
+  const [all, setAll] = useState(false);
+  const { asks, hints, canRequest, requested } = data;
+  if (!asks.length && !hints.length && !canRequest) {
+    return requested ? <p className="text-center text-xs text-stone-500">Hint requested. We&apos;ll tell you when one arrives.</p> : null;
+  }
+  const shown = all ? hints : hints.slice(0, 1);
+  const link = "underline hover:text-rose-700";
+  return (
+    <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
+      <h2 className="text-lg font-bold text-rose-950">Hints</h2>
+      {asks.length > 0 && (
+        <div className="mt-3">
+          <p className="text-sm text-stone-600">{asks.length === 1 ? "Someone you picked wants a hint." : `${asks.length} people you picked want a hint.`} They&apos;ll never see your name.</p>
+          <button onClick={() => onSend(asks[0])} className={`${btn} mt-3`}>Send a hint</button>
+          <div className="mt-2 flex justify-center gap-4 text-xs font-semibold text-stone-500">
+            <button onClick={() => onDecline(asks[0].id)} className={link}>Not now</button>
+            <button onClick={() => onBlockAsker(asks[0].id)} className={link}>Block</button>
+          </div>
+        </div>
+      )}
+      {hints.length > 0 && (
+        <div className={`${asks.length ? "mt-3 border-t border-rose-100 pt-1" : "mt-1"} divide-y divide-rose-100`}>
+          {shown.map((h) => <HintBody key={h.id} h={h} onHide={onHide} onBlock={onBlock} onReport={onReport} />)}
+          {hints.length > 1 && !all && <button onClick={() => setAll(true)} className="w-full pt-3 text-xs font-semibold text-rose-700 underline">Show {hints.length - 1} more</button>}
+        </div>
+      )}
+      {canRequest && (
+        <div className={asks.length || hints.length ? "mt-3 border-t border-rose-100 pt-3" : "mt-3"}>
+          <p className="text-sm text-stone-600">Curious who picked you?</p>
+          <button onClick={onAsk} className={`${btn} mt-3`}>Ask for a hint</button>
+        </div>
+      )}
+      {hints.length > 0 && <p className="mt-3 text-xs text-stone-500">Think you know who? Pick them. If they picked you, you&apos;ll match.</p>}
+    </section>
+  );
+}
+
 export default function Pick() {
   const router = useRouter();
   const { user, ready } = useAuth();
@@ -233,12 +395,11 @@ export default function Pick() {
   const [max, setMax] = useState(5);                // null means no limit
   const [match, setMatch] = useState(null);
   const [askOpen, setAskOpen] = useState(false);
-  const [offer, setOffer] = useState(null);          // { first, last, email }: invite this person anonymously?
-  const [offerHint, setOfferHint] = useState("");
-  const [offerBusy, setOfferBusy] = useState(false);
-  const [offerError, setOfferError] = useState("");
   const [busy, setBusy] = useState(false);
   const [alerts, setAlerts] = useState(0);
+  const [hints, setHints] = useState({ asks: [], hints: [], canRequest: false, requested: false });
+  const [composing, setComposing] = useState(null);  // the hint request being answered
+  const [askingHint, setAskingHint] = useState(false);
 
   useEffect(() => {
     if (!ready) return;
@@ -254,6 +415,7 @@ export default function Pick() {
 
   const refreshMatch = useCallback(() => {
     listAlerts().then((r) => setAlerts(r.count)).catch(() => {});
+    getHints().then(setHints).catch(() => {});
     return getMatch().then((r) => setMatch(r.match)).catch(() => {});
   }, []);
   useEffect(() => {
@@ -294,27 +456,31 @@ export default function Pick() {
     } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
-  const closeOffer = () => { setOffer(null); setOfferHint(""); setOfferError(""); };
-  const sendOffer = async () => {
-    setOfferBusy(true); setOfferError("");
-    try {
-      const r = await addPick({ ...offer, note: true, hint: offerHint.trim() });
-      show(
-        r.note === "limit-week" ? "You can send one anonymous note a week, so this one wasn't sent."
-        : r.note === "limit-total" ? "You've used all your anonymous notes for now."
-        : r.note === "not-configured" || r.note === "send-failed" ? "The note couldn't be sent right now."
-        : "Note sent. They won't know it's you.", 4500);
-      closeOffer();
-    } catch (err) {
-      setOfferError(err?.code === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less." : "Something went wrong. Please try again.");
-    }
-    setOfferBusy(false);
-  };
-  const added = async (msg, matched, noteOffer) => {
+  const added = async (msg, matched) => {
     show(msg);
-    if (noteOffer) setOffer(noteOffer);
     try { setPicks((await listPicks()).picks); } catch {}
     if (matched) refreshMatch();
+  };
+
+  const loadHints = () => getHints().then(setHints).catch(() => {});
+  const askHint = async (question) => {
+    await requestHint(question);
+    setAskingHint(false);
+    show("Hint requested. We'll tell you when one arrives.", 4500);
+    loadHints();
+  };
+  const hintSent = () => { setComposing(null); show("Hint sent. They won't know it's you."); loadHints(); };
+  const dropHint = (key, id) => setHints((h) => ({ ...h, [key]: h[key].filter((x) => x.id !== id) }));
+  const declineAsk = (id) => { declineHint(id).catch(() => {}); dropHint("asks", id); };
+  const hideOne = (id) => { hideHint(id).catch(() => {}); dropHint("hints", id); };
+  const blockOne = async (id) => {
+    try { await blockHinter(id); dropHint("hints", id); show("Blocked. They can't send you anything else.", 4500); } catch { show("Something went wrong. Please try again."); }
+  };
+  const reportOne = async (id) => {
+    try { await reportHint(id); dropHint("hints", id); show("Reported and blocked. Thank you.", 4500); } catch { show("Something went wrong. Please try again."); }
+  };
+  const blockAskerOne = async (id) => {
+    try { await blockAsker(id); dropHint("asks", id); show("Blocked.", 3500); } catch { show("Something went wrong. Please try again."); }
   };
 
   const map = labels();
@@ -325,24 +491,8 @@ export default function Pick() {
   return (
     <Shell size="app">
       <Toast text={toast} />
-      {offer && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={closeOffer}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Invite anonymously">
-            <h2 className="text-lg font-bold text-rose-950">Invite {offer.first} to {BRAND}?</h2>
-            <p className="mt-2 text-sm text-stone-600">Send them an anonymous note so they know someone&apos;s interested. If they join and pick you back, you match. They won&apos;t know it&apos;s you.</p>
-            <textarea
-              value={offerHint} onChange={(e) => setOfferHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
-              placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} mt-3 resize-none text-sm`}
-            />
-            <p className="mt-1 text-xs text-stone-500">{offerHint.length}/140. A hint, not a giveaway. No links or contact info.</p>
-            {offerError && <p className="mt-2 text-sm text-red-600">{offerError}</p>}
-            <div className="mt-4 flex gap-2">
-              <button onClick={sendOffer} disabled={offerBusy} className={`${btn} flex-1`}>{offerBusy ? "Sending…" : "Send anonymous note"}</button>
-              <button onClick={closeOffer} className="rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700">No thanks</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {askingHint && <RequestHintModal onClose={() => setAskingHint(false)} onSend={askHint} />}
+      {composing && <HintComposer ask={composing} onClose={() => setComposing(null)} onSent={hintSent} />}
       {askOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">
@@ -381,9 +531,14 @@ export default function Pick() {
           <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
             <h2 className="text-lg font-bold text-rose-950">{alerts === 1 ? "Someone thought you were interesting" : `${alerts} people thought you were interesting`}</h2>
             <p className="mt-1 text-sm text-stone-600">We can&apos;t tell you who. If you pick them too, you&apos;ll both know right away.</p>
-            <button onClick={() => { setAlerts(0); clearAlerts().catch(() => {}); }} className="mt-3 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Dismiss</button>
+            <div><button onClick={() => { setAlerts(0); clearAlerts().catch(() => {}); }} className="mt-3 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Dismiss</button></div>
           </section>
         )}
+
+        <HintsPanel
+          data={hints} onAsk={() => setAskingHint(true)} onSend={setComposing} onDecline={declineAsk} onBlockAsker={blockAskerOne}
+          onHide={hideOne} onBlock={blockOne} onReport={reportOne}
+        />
 
         <section className={`${card} ${picks.length > 0 ? "md:grid md:grid-cols-2 md:gap-0 md:p-0" : ""}`}>
           {picks.length > 0 && (

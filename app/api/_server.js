@@ -240,6 +240,7 @@ export function noteEmail(unsub, hint = "") {
     "We can't tell you who, and nobody ever will unless you both pick each other.",
     `${BRAND} is a private app for Lehigh students. Nothing is shared unless you both pick each other.`,
     "",
+    "Once you join, you can ask for a hint about who it was.",
     `Curious? ${site}`,
     "",
     `Don't want emails like this? Unsubscribe: ${unsub}`,
@@ -251,7 +252,7 @@ export function noteEmail(unsub, hint = "") {
     preheader: hint ? "They left you a hint. They'll stay anonymous." : "A Lehigh student wanted you to know. They'll stay anonymous.",
     label: "A quiet hello",
     title: `Someone on ${BRAND} connected with you`,
-    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. `,
+    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. Once you join, you can ask for a hint about who it was.`,
     extra: `${hintBlock}<p style="margin:20px 0 0;font-size:16px;line-height:24px;"><a href="${site}" style="color:#be123c;font-weight:700;">Join ${BRAND}</a></p>`,
     footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
   });
@@ -294,6 +295,25 @@ export function matchEmail(unsub) {
     footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from match emails.`,
   });
   return { subject: "You have a match", html, text };
+}
+
+// Tells a member there is hint news, without saying anything about who or what. kind: "ask" (someone wants a hint from you) or "hint" (you got one).
+export function hintNewsEmail(unsub, kind) {
+  const ask = kind === "ask";
+  const title = ask ? "Someone wants a hint" : "You got a hint";
+  const body = ask
+    ? "Someone you picked is curious about who you are. Open the app to send them a hint. They&rsquo;ll never see your name."
+    : "Someone sent you a hint about who picked you. Open the app to read it. They&rsquo;ll stay anonymous.";
+  const text = [title + ".", "", body.replace(/&rsquo;/g, "'"), "", `Open ${BRAND}: ${appUrl()}/pick`, "", `Unsubscribe from these emails: ${unsub}`].join("\n");
+  const html = frame({
+    preheader: ask ? "Open the app to send a hint." : "Open the app to read it.",
+    label: "Hint",
+    title,
+    body,
+    extra: button(`${appUrl()}/pick`, "Open the app"),
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this.`,
+  });
+  return { subject: title, html, text };
 }
 
 export const unsubHeaders = (unsub) => ({ "List-Unsubscribe": `<${unsub}>` });

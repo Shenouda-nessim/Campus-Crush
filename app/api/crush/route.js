@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, clearAlerts, cleanHint, labelPick, listAlerts, listPicks, removePick, resumePick, sendAnonymousNote } from "../_crush.js";
+import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, removePick, reportHint, requestHints, resumePick, sendAnonymousNote, sendHint } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -21,6 +21,25 @@ export async function POST(req) {
 
   if (body?.action === "alerts") return json(await listAlerts(db, me.uid));
   if (body?.action === "alerts-clear") { await clearAlerts(db, me.uid); return json({ ok: true }); }
+
+  if (body?.action === "hints") return json(await hintInbox(db, me.uid));
+  if (body?.action === "hint-request") {
+    const question = cleanQuestion(body.question);
+    if (question === null) return json({ error: "bad-question" }, 400);
+    const r = await requestHints(db, me.uid, question);
+    if (r.error) return json({ error: r.error }, 429);
+    return json({ ok: true });
+  }
+  if (body?.action === "hint-send") {
+    const r = await sendHint(db, me.uid, body.id, { answers: body.answers, text: body.text, answer: body.answer });
+    if (r.error) return json({ error: r.error }, 400);
+    return json({ ok: true });
+  }
+  if (body?.action === "hint-decline") { await declineHint(db, me.uid, body.id); return json({ ok: true }); }
+  if (body?.action === "hint-hide") { await hideHint(db, me.uid, body.id); return json({ ok: true }); }
+  if (body?.action === "hint-block") { await blockHinter(db, me.uid, body.id); return json({ ok: true }); }
+  if (body?.action === "hint-report") { await reportHint(db, me.uid, body.id); return json({ ok: true }); }
+  if (body?.action === "hint-block-asker") { await blockAsker(db, me.uid, body.id); return json({ ok: true }); }
 
   if (body?.action === "resume") {
     const r = await resumePick(db, me.uid, body.id);
