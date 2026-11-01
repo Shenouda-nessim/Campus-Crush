@@ -1,12 +1,12 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shell, Header, card, btn, field } from "../lib";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
 import { HINT_QUESTIONS } from "../hintQuestions";
-import { addPick, blockAsker, blockHinter, clearAlerts, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listAlerts, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, unblockUser, useAuth } from "../firebase";
+import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -152,6 +152,24 @@ function AddForm({ full, matched, onAdded }) {
   const [error, setError] = useState("");
   const validEmail = isLehighEmail(email);
 
+  // Once a full name is typed, we quietly check whether that one person is on the app. If so they'll be notified there,
+  // so the email invite isn't offered. Names already checked are remembered, so retyping doesn't use up the daily limit.
+  const [known, setKnown] = useState(false);
+  const seen = useRef({});
+  useEffect(() => {
+    const f = first.trim(), l = last.trim();
+    if (!f || !l) { setKnown(false); return; }
+    const key = `${f} ${l}`.toLowerCase();
+    if (key in seen.current) { setKnown(seen.current[key]); return; }
+    setKnown(false);
+    let live = true;
+    const t = setTimeout(() => {
+      checkMember(f, l).then((r) => { seen.current[key] = !!r.member; if (live) setKnown(!!r.member); }).catch(() => {});
+    }, 800);
+    return () => { live = false; clearTimeout(t); };
+  }, [first, last]);
+  const invite = note && !known;
+
   if (matched) {
     return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You&apos;re matched. You can add new picks when this match ends. Your other picks are on hold until then.</p>;
   }
@@ -162,11 +180,11 @@ function AddForm({ full, matched, onAdded }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!first.trim() || !last.trim()) return setError("Enter their first and last name.");
-    if (note && !validEmail) return setError("Add their @lehigh.edu email to send the anonymous note, or uncheck it.");
+    if (invite && !validEmail) return setError("Add their @lehigh.edu email to send the anonymous note, or uncheck it.");
     setError("");
     setBusy(true);
     try {
-      const r = await addPick({ first: first.trim(), last: last.trim(), email: note ? email.trim().toLowerCase() : "", note, hint: note ? hint.trim() : "" });
+      const r = await addPick({ first: first.trim(), last: last.trim(), email: invite ? email.trim().toLowerCase() : "", note: invite, hint: hint.trim() });
       const map = labels(); map[r.id] = `${first.trim()} ${last.trim()}`; write(LABELS, JSON.stringify(map));
       const msg =
         r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
@@ -199,11 +217,21 @@ function AddForm({ full, matched, onAdded }) {
         <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="off" className={field} />
       </div>
       <p className="-mt-1 text-xs text-stone-500">Just a name is enough. Use the full name they signed up with, since a nickname might not match.</p>
+      <div>
+        <textarea
+          value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+          placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} resize-none text-sm`}
+        />
+        <p className="mt-1 text-xs text-stone-500">{hint.length}/140. If they&apos;re on {BRAND}, they&apos;ll see it in the app. A hint, not a giveaway. No links or contact info. They never learn who you are.</p>
+      </div>
+      {known ? (
+        <p className="rounded-xl bg-rose-50 p-3 text-xs text-stone-600">They&apos;ll get a notification that someone is interested, and they can ask you for more hints. They never learn who you are.</p>
+      ) : (<>
       <label className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950">
         <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
         <span>
-          <b>Invite them to {BRAND} with an anonymous note</b>
-          <span className="mt-0.5 block text-xs text-stone-500">They get an email: “Someone on {BRAND} connected with you.” You can add a hint. They never learn who. You can send one to a person once.</span>
+          <b>Also email them an anonymous invite</b>
+          <span className="mt-0.5 block text-xs text-stone-500">So they hear about it even if they haven&apos;t joined yet. They get “Someone on {BRAND} connected with you,” with your hint if you wrote one. You can send one to a person once.</span>
         </span>
       </label>
       {note && (
@@ -217,13 +245,9 @@ function AddForm({ full, matched, onAdded }) {
               <li>Their @lehigh.edu address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
             </ol>
           </details>
-          <textarea
-            value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
-            placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} resize-none text-sm`}
-          />
-          <p className="mt-1 text-xs text-stone-500">{hint.length}/140. Make it a hint, not a giveaway. No links or contact info. We don&apos;t save it.</p>
         </div>
       )}
+      </>)}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button disabled={busy} className={`${btn} w-full`}>{busy ? "Adding…" : "Add"}</button>
     </form>
@@ -245,7 +269,7 @@ function Modal({ label, onClose, children }) {
 }
 
 // The crush asks for a hint, and can add one question of their own for the other person to answer.
-function RequestHintModal({ onClose, onSend }) {
+function RequestHintModal({ person, onClose, onSend }) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -255,8 +279,8 @@ function RequestHintModal({ onClose, onSend }) {
   };
   return (
     <Modal label="Ask for a hint" onClose={onClose}>
-      <h2 className="text-lg font-bold text-rose-950">Ask for a hint</h2>
-      <p className="mt-2 text-sm text-stone-600">We&apos;ll ask the people who picked you. They can answer, and they&apos;ll never see your name. You can add one question of your own, like “are you in my Tuesday lecture?”</p>
+      <h2 className="text-lg font-bold text-rose-950">Ask Person {person} for a hint</h2>
+      <p className="mt-2 text-sm text-stone-600">Only they&apos;ll be asked. They can answer, and they&apos;ll never see your name. You can add one question of your own, like “are you in my Tuesday lecture?”</p>
       <textarea
         value={question} onChange={(e) => setQuestion(e.target.value.slice(0, 140))} rows={2} maxLength={140}
         placeholder="Your question (optional)" className={`${field} mt-3 resize-none text-sm`}
@@ -324,43 +348,54 @@ function HintComposer({ ask, onClose, onSent }) {
   );
 }
 
-// A hint someone sent about who picked you. It never says who.
-function HintBody({ h, onHide, onBlock, onReport }) {
-  const said = h.answers.map((a) => ({ text: HINT_QUESTIONS.find((q) => q.id === a.q)?.text, yes: a.a })).filter((a) => a.text);
+// One person who picked you. They're only ever "Person 1", "Person 2"... with whatever hint they left and any answer.
+function PersonRow({ r, onAsk, onHide, onBlock, onReport }) {
+  const said = r.answers.map((a) => ({ text: HINT_QUESTIONS.find((q) => q.id === a.q)?.text, yes: a.a })).filter((a) => a.text);
   const link = "underline hover:text-rose-700";
+  const pill = "mt-2 rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50";
   return (
-    <div className="py-3 text-left">
-      {h.question && h.answer && <p className="text-sm text-rose-950">You asked “{h.question}”: <b>{h.answer === "yes" ? "Yes" : "No"}</b></p>}
-      {said.length > 0 && (
-        <ul className="mt-2 space-y-1 text-sm text-rose-950">
-          {said.map((a) => <li key={a.text}>{a.text}: <b>{a.yes ? "Yes" : "No"}</b></li>)}
-        </ul>
-      )}
-      {h.text && <p className="mt-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-950">“{h.text}”</p>}
-      <div className="mt-2 flex gap-4 text-xs font-semibold text-stone-500">
-        <button onClick={() => onHide(h.id)} className={link}>Dismiss</button>
-        <button onClick={() => onBlock(h.id)} className={link}>Block</button>
-        <button onClick={() => onReport(h.id)} className={link}>Report</button>
+    <li className="py-3 text-left">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold text-rose-950">Person {r.n}</span>
+        <span className="flex gap-3 text-xs font-semibold text-stone-500">
+          <button onClick={() => onHide(r.id)} className={link}>Hide</button>
+          <button onClick={() => onBlock(r.id)} className={link}>Block</button>
+          {(r.firstHint || r.text) && <button onClick={() => onReport(r.id)} className={link}>Report</button>}
+        </span>
       </div>
-    </div>
+      {r.firstHint && <p className="mt-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-950">“{r.firstHint}”</p>}
+      {r.state === "sent" && (
+        <div className="mt-2">
+          {r.question && r.answer && <p className="text-sm text-rose-950">You asked “{r.question}”: <b>{r.answer === "yes" ? "Yes" : "No"}</b></p>}
+          {said.length > 0 && (
+            <ul className="mt-1 space-y-1 text-sm text-rose-950">
+              {said.map((a) => <li key={a.text}>{a.text}: <b>{a.yes ? "Yes" : "No"}</b></li>)}
+            </ul>
+          )}
+          {r.text && <p className="mt-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-950">“{r.text}”</p>}
+        </div>
+      )}
+      {r.state === "idle" && <button onClick={() => onAsk(r)} className={pill}>{r.firstHint ? "Ask for another hint" : "Ask for a hint"}</button>}
+      {r.state === "waiting" && <p className="mt-2 text-xs text-stone-500">Hint requested. We&apos;ll tell you if they reply.</p>}
+    </li>
   );
 }
 
-// Everything about hints lives in this one card, and the card only exists when there is something to do or read.
-function HintsPanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onBlock, onReport }) {
+// Everyone who picked you, and any hint requests from people you picked, live in this one card. It only exists when
+// there is something in it.
+const SHOWN = 3;
+function PeoplePanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onBlock, onReport }) {
   const [all, setAll] = useState(false);
-  const { asks, hints, canRequest, requested } = data;
-  if (!asks.length && !hints.length && !canRequest) {
-    return requested ? <p className="text-center text-xs text-stone-500">Hint requested. We&apos;ll tell you when one arrives.</p> : null;
-  }
-  const shown = all ? hints : hints.slice(0, 1);
+  const { asks, rows } = data;
+  if (!asks.length && !rows.length) return null;
+  const shown = all ? rows : rows.slice(0, SHOWN);
   const link = "underline hover:text-rose-700";
   return (
     <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
-      <h2 className="text-lg font-bold text-rose-950">Hints</h2>
       {asks.length > 0 && (
-        <div className="mt-3">
-          <p className="text-sm text-stone-600">{asks.length === 1 ? "Someone you picked wants a hint." : `${asks.length} people you picked want a hint.`} They&apos;ll never see your name.</p>
+        <div className={rows.length ? "mb-4 border-b border-rose-100 pb-4" : ""}>
+          <h2 className="text-lg font-bold text-rose-950">{asks.length === 1 ? "Someone you picked wants a hint" : `${asks.length} people you picked want a hint`}</h2>
+          <p className="mt-1 text-sm text-stone-600">Send a clue about yourself. They&apos;ll never see your name.</p>
           <button onClick={() => onSend(asks[0])} className={`${btn} mt-3`}>Send a hint</button>
           <div className="mt-2 flex justify-center gap-4 text-xs font-semibold text-stone-500">
             <button onClick={() => onDecline(asks[0].id)} className={link}>Not now</button>
@@ -368,19 +403,16 @@ function HintsPanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onBl
           </div>
         </div>
       )}
-      {hints.length > 0 && (
-        <div className={`${asks.length ? "mt-3 border-t border-rose-100 pt-1" : "mt-1"} divide-y divide-rose-100`}>
-          {shown.map((h) => <HintBody key={h.id} h={h} onHide={onHide} onBlock={onBlock} onReport={onReport} />)}
-          {hints.length > 1 && !all && <button onClick={() => setAll(true)} className="w-full pt-3 text-xs font-semibold text-rose-700 underline">Show {hints.length - 1} more</button>}
+      {rows.length > 0 && (
+        <div>
+          <h2 className="text-lg font-bold text-rose-950">{rows.length === 1 ? "Someone thought you were interesting" : `${rows.length} people thought you were interesting`}</h2>
+          <p className="mt-1 text-sm text-stone-600">We can&apos;t tell you who. Ask for a hint, or pick them if you think you know. If they picked you too, you&apos;ll match.</p>
+          <ul className="mt-2 divide-y divide-rose-100">
+            {shown.map((r) => <PersonRow key={r.id} r={r} onAsk={onAsk} onHide={onHide} onBlock={onBlock} onReport={onReport} />)}
+          </ul>
+          {rows.length > SHOWN && !all && <button onClick={() => setAll(true)} className="mt-1 text-xs font-semibold text-rose-700 underline">Show {rows.length - SHOWN} more</button>}
         </div>
       )}
-      {canRequest && (
-        <div className={asks.length || hints.length ? "mt-3 border-t border-rose-100 pt-3" : "mt-3"}>
-          <p className="text-sm text-stone-600">Curious who picked you?</p>
-          <button onClick={onAsk} className={`${btn} mt-3`}>Ask for a hint</button>
-        </div>
-      )}
-      {hints.length > 0 && <p className="mt-3 text-xs text-stone-500">Think you know who? Pick them. If they picked you, you&apos;ll match.</p>}
     </section>
   );
 }
@@ -396,10 +428,9 @@ export default function Pick() {
   const [match, setMatch] = useState(null);
   const [askOpen, setAskOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [alerts, setAlerts] = useState(0);
-  const [hints, setHints] = useState({ asks: [], hints: [], canRequest: false, requested: false });
+  const [hints, setHints] = useState({ asks: [], rows: [] });
   const [composing, setComposing] = useState(null);  // the hint request being answered
-  const [askingHint, setAskingHint] = useState(false);
+  const [askingHint, setAskingHint] = useState(null); // the person (row) being asked
 
   useEffect(() => {
     if (!ready) return;
@@ -414,7 +445,6 @@ export default function Pick() {
   }, [user, push.state]);
 
   const refreshMatch = useCallback(() => {
-    listAlerts().then((r) => setAlerts(r.count)).catch(() => {});
     getHints().then(setHints).catch(() => {});
     return getMatch().then((r) => setMatch(r.match)).catch(() => {});
   }, []);
@@ -464,20 +494,20 @@ export default function Pick() {
 
   const loadHints = () => getHints().then(setHints).catch(() => {});
   const askHint = async (question) => {
-    await requestHint(question);
-    setAskingHint(false);
-    show("Hint requested. We'll tell you when one arrives.", 4500);
+    await requestHint(askingHint.id, question);
+    setAskingHint(null);
+    show(`Asked Person ${askingHint.n} for a hint. We'll tell you if they reply.`, 4500);
     loadHints();
   };
   const hintSent = () => { setComposing(null); show("Hint sent. They won't know it's you."); loadHints(); };
   const dropHint = (key, id) => setHints((h) => ({ ...h, [key]: h[key].filter((x) => x.id !== id) }));
   const declineAsk = (id) => { declineHint(id).catch(() => {}); dropHint("asks", id); };
-  const hideOne = (id) => { hideHint(id).catch(() => {}); dropHint("hints", id); };
+  const hideOne = (id) => { hideHint(id).catch(() => {}); dropHint("rows", id); };
   const blockOne = async (id) => {
-    try { await blockHinter(id); dropHint("hints", id); show("Blocked. They can't send you anything else.", 4500); } catch { show("Something went wrong. Please try again."); }
+    try { await blockHinter(id); dropHint("rows", id); show("Blocked. They can't send you anything else.", 4500); } catch { show("Something went wrong. Please try again."); }
   };
   const reportOne = async (id) => {
-    try { await reportHint(id); dropHint("hints", id); show("Reported and blocked. Thank you.", 4500); } catch { show("Something went wrong. Please try again."); }
+    try { await reportHint(id); dropHint("rows", id); show("Reported and blocked. Thank you.", 4500); } catch { show("Something went wrong. Please try again."); }
   };
   const blockAskerOne = async (id) => {
     try { await blockAsker(id); dropHint("asks", id); show("Blocked.", 3500); } catch { show("Something went wrong. Please try again."); }
@@ -491,7 +521,7 @@ export default function Pick() {
   return (
     <Shell size="app">
       <Toast text={toast} />
-      {askingHint && <RequestHintModal onClose={() => setAskingHint(false)} onSend={askHint} />}
+      {askingHint && <RequestHintModal person={askingHint.n} onClose={() => setAskingHint(null)} onSend={askHint} />}
       {composing && <HintComposer ask={composing} onClose={() => setComposing(null)} onSent={hintSent} />}
       {askOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
@@ -527,16 +557,8 @@ export default function Pick() {
           </section>
         )}
 
-        {alerts > 0 && (
-          <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
-            <h2 className="text-lg font-bold text-rose-950">{alerts === 1 ? "Someone thought you were interesting" : `${alerts} people thought you were interesting`}</h2>
-            <p className="mt-1 text-sm text-stone-600">We can&apos;t tell you who. If you pick them too, you&apos;ll both know right away.</p>
-            <div><button onClick={() => { setAlerts(0); clearAlerts().catch(() => {}); }} className="mt-3 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Dismiss</button></div>
-          </section>
-        )}
-
-        <HintsPanel
-          data={hints} onAsk={() => setAskingHint(true)} onSend={setComposing} onDecline={declineAsk} onBlockAsker={blockAskerOne}
+        <PeoplePanel
+          data={hints} onAsk={setAskingHint} onSend={setComposing} onDecline={declineAsk} onBlockAsker={blockAskerOne}
           onHide={hideOne} onBlock={blockOne} onReport={reportOne}
         />
 

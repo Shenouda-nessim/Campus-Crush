@@ -26,7 +26,7 @@ export async function POST(req) {
   for (const [col, id] of [
     ["crushes", uid], ["eventEntries", uid], ["pushSubs", uid], ["emailIndex", emailHmac(me.email)], ["directory", uid], ["users", uid],
     ["limits", `crush_${uid}`], ["limits", `pick_week_${uid}`], ["limits", `note_week_${uid}`], ["limits", `note_total_${uid}`],
-    ["limits", `hintreq_${uid}`], ["limits", `hintmail_${uid}`],
+    ["limits", `namecheck_${uid}`], ["limits", `hintreq_${uid}`], ["limits", `hintmail_${uid}`],
   ]) {
     await db.collection(col).doc(id).delete();
   }

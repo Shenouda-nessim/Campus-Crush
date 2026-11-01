@@ -28,7 +28,10 @@ export async function GET(req) {
   const withPhone = await db.collection("users").where("phone", ">", "").limit(400).get();
   for (const d of withPhone.docs) { await d.ref.update({ phone: FieldValue.delete() }); out.phonesRemoved++; }
   out.oldAlerts = await purge(db.collection("alerts").where("at", "<", now - 30 * 24 * 3600 * 1000));
-  out.oldHints = await purge(db.collection("hintRequests").where("at", "<", now - 30 * 24 * 3600 * 1000));
+  // Hints are kept 30 days after the last activity. Hidden ones hold nothing but a marker and are left alone.
+  out.oldHints = 0;
+  const staleHints = await db.collection("hintRequests").where("last", "<", now - 30 * 24 * 3600 * 1000).limit(400).get();
+  for (const d of staleHints.docs) if (!d.data().hidden) { await d.ref.delete(); out.oldHints++; }
   out.expiredCodes = await purge(db.collection("authCodes").where("expiresAt", "<", now));
   out.oldSearchLimits = await purge(db.collection("limits").where("start", "<", now - 100 * 24 * 3600 * 1000));
   // Collections from earlier designs of the app.

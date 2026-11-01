@@ -118,8 +118,9 @@ export const eventAdminChoose = (id, chosen = true) => api("/api/event", { actio
 export const listPicks = () => api("/api/crush", { action: "list" });
 export const listAlerts = () => api("/api/crush", { action: "alerts" });
 export const clearAlerts = () => api("/api/crush", { action: "alerts-clear" });
+export const checkMember = (first, last) => api("/api/crush", { action: "check", first, last });
 export const getHints = () => api("/api/crush", { action: "hints" });
-export const requestHint = (question) => api("/api/crush", { action: "hint-request", question });
+export const requestHint = (id, question) => api("/api/crush", { action: "hint-request", id, question });
 export const sendHint = (id, data) => api("/api/crush", { action: "hint-send", id, ...data });
 export const declineHint = (id) => api("/api/crush", { action: "hint-decline", id });
 export const hideHint = (id) => api("/api/crush", { action: "hint-hide", id });

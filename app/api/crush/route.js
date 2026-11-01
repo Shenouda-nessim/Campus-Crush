@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, removePick, reportHint, requestHints, resumePick, sendAnonymousNote, sendHint } from "../_crush.js";
+import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, nameIsMember, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 const DAY = 24 * 60 * 60 * 1000;
 const NAME_PART = /^[\p{L}][\p{L}'’.\-]*$/u;
 
-// Your picks (up to 5 people). Replies never say whether a person is a member of the app.
+// Your picks (up to 5 people). Replies to a pick never say whether a person is a member of the app; the name check below
+// is the one limited exception, for a single exact full name.
 export async function POST(req) {
   let me;
   try { me = await requireStudent(req); } catch (r) { return r; }
@@ -22,12 +23,19 @@ export async function POST(req) {
   if (body?.action === "alerts") return json(await listAlerts(db, me.uid));
   if (body?.action === "alerts-clear") { await clearAlerts(db, me.uid); return json({ ok: true }); }
 
+  if (body?.action === "check") {
+    const first = String(body.first || "").trim();
+    const last = String(body.last || "").trim();
+    if (!NAME_PART.test(first) || !NAME_PART.test(last) || !isFullName(nameKey(`${first} ${last}`))) return json({ member: false });
+    return json({ member: await nameIsMember(db, me.uid, `${first} ${last}`) });
+  }
+
   if (body?.action === "hints") return json(await hintInbox(db, me.uid));
   if (body?.action === "hint-request") {
     const question = cleanQuestion(body.question);
     if (question === null) return json({ error: "bad-question" }, 400);
-    const r = await requestHints(db, me.uid, question);
-    if (r.error) return json({ error: r.error }, 429);
+    const r = await requestHint(db, me.uid, body.id, question);
+    if (r.error) return json({ error: r.error }, r.error === "too-many" ? 429 : 400);
     return json({ ok: true });
   }
   if (body?.action === "hint-send") {
@@ -67,11 +75,11 @@ export async function POST(req) {
   if (email && !LEHIGH.test(email)) return json({ error: "bad-email" }, 400);
   if (email && email === me.email) return json({ error: "not-yourself" }, 400);
   if (body?.note && !email) return json({ error: "note-needs-email" }, 400);
-  const hint = body?.note ? cleanHint(body?.hint) : "";
+  const hint = cleanHint(body?.hint);
   if (hint === null) return json({ error: "bad-hint" }, 400);
   if (!(await allow(db, `crush_${me.uid}`, { max: 30, windowMs: DAY }))) return json({ error: "too-many" }, 429);
 
-  const r = await addPick(db, me.uid, { name, email: email || null });
+  const r = await addPick(db, me.uid, { name, email: email || null, hint });
   if (r.error) return json({ error: r.error }, 400);
   let note = null;
   if (body?.note) note = await sendAnonymousNote(db, me.uid, email, hint);
