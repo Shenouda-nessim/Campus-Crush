@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { LEHIGH, emailHmac, fromB64, getAdmin, json, nowMs, unsubSig } from "../_server.js";
+import { forgetOutside } from "../_nudge.js";
 
 export const runtime = "nodejs";
 
@@ -17,5 +18,6 @@ export async function POST(req) {
   let fb;
   try { fb = getAdmin(); } catch { return json({ error: "not-configured" }, 503); }
   await fb.db.collection("suppress").doc(emailHmac(email)).set({ at: nowMs() });
+  await forgetOutside(fb.db, email);   // and the locked copy kept for a follow-up is deleted
   return json({ ok: true });
 }

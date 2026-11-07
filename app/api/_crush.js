@@ -3,6 +3,7 @@ import {
   LEHIGH, allow, appUrl, bump, openLabel, sealLabel, emailHmac, hintNewsEmail, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, scramble, sendMail,
   unsubHeaders, unsubUrl,
 } from "./_server.js";
+import { forgetOutside, keepOutside } from "./_nudge.js";
 import { BRAND } from "../brand.js";
 import { isFullName, nameKey } from "../nameKey.js";
 import { HINT_QUESTIONS } from "../hintQuestions.js";
@@ -322,6 +323,7 @@ export async function removePick(db, uid, id) {
 // When a new student joins, any saved picks that were waiting for them find them.
 export async function linkPending(db, uid, email, name) {
   const key = nameKey(name);
+  await forgetOutside(db, email);   // they joined, so the locked address kept for a follow-up is deleted
   const byEmail = await db.collection("picks").where("toEmailHash", "==", emailHmac(email)).where("toUid", "==", null).get();
   for (const d of byEmail.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   if (await memberByName(db, key) === uid) {
@@ -515,6 +517,7 @@ export async function sendAnonymousNote(db, uid, email, hint = "") {
     const unsub = unsubUrl(email);
     await sendMail({ to: email, ...noteEmail(unsub, hint), headers: unsubHeaders(unsub) });
     await bump(db, "notes");
+    try { await keepOutside(db, email); } catch {}   // kept locked for 30 days so one follow-up is possible
   } catch {
     await ref.delete();
     return "send-failed";

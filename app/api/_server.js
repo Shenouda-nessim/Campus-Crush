@@ -316,6 +316,48 @@ export function hintNewsEmail(unsub, kind) {
   return { subject: title, html, text };
 }
 
+// The occasional organizer-triggered nudges. Plain and short on purpose (no images, one button, a real text version, an
+// unsubscribe link) so they read like a message from a person and are less likely to be filed as spam. None of them says who.
+// kind: "nopicks" (a member with nobody picked), "picked" (a member someone picked) or "outside" (someone who was sent a note but hasn't joined).
+export function nudgeEmail(kind, unsub, first = "") {
+  const hi = first ? `Hi ${escapeHtml(first)}, ` : "";
+  const T = {
+    nopicks: {
+      subject: "Got someone on your mind yet?",
+      label: "A small nudge",
+      title: "Got someone on your mind yet?",
+      body: `${hi}if there's someone at Lehigh you've been curious about, you can pick them in a few seconds. They only find out if they picked you too, and then you match. Nobody else ever sees who you picked.`,
+      cta: "Pick someone", path: "/pick", pre: "Picks are private. It takes a few seconds.",
+    },
+    picked: {
+      subject: "Someone thought you were interesting",
+      label: "Good news",
+      title: "Someone thought you were interesting",
+      body: `${hi}someone on ${BRAND} picked you. We can't tell you who. You can ask them for a hint, or pick the people you're curious about. If they picked you too, you match.`,
+      cta: "Open the app", path: "/pick", pre: "We can't tell you who, but you can ask for a hint.",
+    },
+    outside: {
+      subject: "Still curious who it was?",
+      label: "A quiet follow-up",
+      title: "Still curious who it was?",
+      body: `A few days ago someone on ${BRAND} connected with you. They're still anonymous. Join to ask them for a hint, and pick someone back if you'd like. This is the last email we'll send about it.`,
+      cta: `Join ${BRAND}`, path: "", pre: "This is the last email about it.",
+    },
+  }[kind];
+  const url = `${appUrl()}${T.path}`;
+  const plain = T.body.replace(/&rsquo;/g, "'").replace(/&amp;/g, "&");
+  const text = [T.title, "", plain, "", `${T.cta}: ${url}`, "", `Don't want emails like this? Unsubscribe: ${unsub}`].join("\n");
+  const html = frame({
+    preheader: T.pre,
+    label: T.label,
+    title: T.title,
+    body: T.body,
+    extra: button(url, T.cta),
+    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Questions? campuscrushhhh@gmail.com`,
+  });
+  return { subject: T.subject, html, text };
+}
+
 export const unsubHeaders = (unsub) => ({ "List-Unsubscribe": `<${unsub}>` });
 
 

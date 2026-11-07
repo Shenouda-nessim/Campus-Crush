@@ -13,6 +13,38 @@ const COLS = [
   ["matches", "Matches"],
 ];
 
+const spread = (o) => Object.entries(o || {}).sort((a, b) => a[0] - b[0]).map(([k, v]) => `${v} × ${k}`).join(", ") || "none";
+
+// Who picked whom, as made-up numbers that are reshuffled every time this page loads. Only between members; names typed for
+// people who aren't on the app are unreadable and only counted.
+function Network({ net }) {
+  return (
+    <div className={`${card} overflow-x-auto`}>
+      <h2 className="font-bold">Who picked whom (anonymous)</h2>
+      <p className="mt-1 text-xs text-stone-500">Numbers change on every refresh, so Person 1 is never the same person twice.</p>
+      <p className="mt-3 text-sm text-stone-700">
+        {net.pickers} {net.pickers === 1 ? "person has" : "people have"} picks, {net.links} picks between members, {net.mutualPairs} mutual {net.mutualPairs === 1 ? "pair" : "pairs"}, {net.outsidePicks} to people not on the app yet.
+      </p>
+      <p className="mt-1 text-xs text-stone-500">Picks made: {spread(net.picksMade)}. Picks received: {spread(net.picksReceived)}.</p>
+      {net.rows.length > 0 && (
+        <table className="mt-3 w-full text-left text-sm">
+          <thead className="text-xs text-stone-500"><tr><th className="py-1 pr-3">Person</th><th className="py-1 pr-3">Picked</th><th className="py-1 pr-3">Members they picked</th><th className="py-1 pr-3">Also picked them</th></tr></thead>
+          <tbody>
+            {net.rows.map((r) => (
+              <tr key={r.n} className="border-t border-rose-100">
+                <td className="py-1 pr-3 font-semibold">{r.n}</td>
+                <td className="py-1 pr-3 tabular-nums">{r.total}{r.outside ? ` (${r.outside} not on app)` : ""}</td>
+                <td className="py-1 pr-3">{r.members.join(", ") || "-"}</td>
+                <td className="py-1 pr-3">{r.mutual.join(", ") || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 // Organizers only. Counts per day, nothing personal. Visitors and where they came from are in the Vercel Analytics tab.
 export default function Stats() {
   const router = useRouter();
@@ -61,6 +93,15 @@ export default function Stats() {
             ))}
           </div>
         </div>
+        <div className={card}>
+          <h2 className="font-bold">Notifications and nudges</h2>
+          <div className="mt-3 rounded-xl bg-rose-50 p-3">
+            <div className="text-2xl font-bold tabular-nums text-rose-950">{data.notificationsOn} <span className="text-base font-semibold text-stone-500">of {data.signups}</span></div>
+            <div className="text-xs text-stone-600">People with push notifications on</div>
+          </div>
+          <a href="/admin/nudges" className="mt-3 inline-block text-sm font-semibold underline">Send a nudge email</a>
+        </div>
+        {data.network && <Network net={data.network} />}
         <div className={`${card} overflow-x-auto`}>
           <h2 className="font-bold">By day (US Eastern is not applied: days are UTC)</h2>
           <table className="mt-3 w-full text-left text-sm">
