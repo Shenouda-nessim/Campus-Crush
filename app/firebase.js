@@ -129,6 +129,7 @@ export const reportHint = (id) => api("/api/crush", { action: "hint-report", id 
 export const blockAsker = (id) => api("/api/crush", { action: "hint-block-asker", id });
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });
+export const setPickHint = (id, hint) => api("/api/crush", { action: "hint-set", id, hint });
 export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });
 export const resumePick = (id) => api("/api/crush", { action: "resume", id });
 export const getMatch = () => api("/api/match", {});

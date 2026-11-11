@@ -1,5 +1,5 @@
 import { LEHIGH, allow, json, requireStudent } from "../_server.js";
-import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, nameIsMember, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint } from "../_crush.js";
+import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, nameIsMember, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint, setPickHint } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
 export const runtime = "nodejs";
@@ -53,6 +53,13 @@ export async function POST(req) {
     const r = await resumePick(db, me.uid, body.id);
     if (r.error) return json({ error: r.error }, 400);
     return json({ ok: true, matched: r.matched });
+  }
+
+  if (body?.action === "hint-set") {
+    const hint = cleanHint(body.hint);
+    if (hint === null) return json({ error: "bad-hint" }, 400);
+    if (!(await setPickHint(db, me.uid, body.id, hint))) return json({ error: "not-found" }, 400);
+    return json({ ok: true });
   }
 
   if (body?.action === "label") {

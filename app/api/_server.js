@@ -318,7 +318,7 @@ export function hintNewsEmail(unsub, kind) {
 
 // The occasional organizer-triggered nudges. Plain and short on purpose (no images, one button, a real text version, an
 // unsubscribe link) so they read like a message from a person and are less likely to be filed as spam. None of them says who.
-// kind: "nopicks" (a member with nobody picked), "picked" (a member someone picked) or "outside" (someone who was sent a note but hasn't joined).
+// kind: "nopicks" (a member with nobody picked), "hint" (a member whose picks have no hint), "picked" (a member someone picked) or "outside" (someone who was sent a note but hasn't joined).
 export function nudgeEmail(kind, unsub, first = "") {
   const hi = first ? `Hi ${escapeHtml(first)}, ` : "";
   const T = {
@@ -326,8 +326,15 @@ export function nudgeEmail(kind, unsub, first = "") {
       subject: "Got someone on your mind yet?",
       label: "A small nudge",
       title: "Got someone on your mind yet?",
-      body: `${hi}if there's someone at Lehigh you've been curious about, you can pick them in a few seconds. They only find out if they picked you too, and then you match. Nobody else ever sees who you picked.`,
+      body: `${hi}no pressure, but if there's someone at Lehigh you've been curious about, you can pick them in a few seconds. Even if you're shy about it, nobody ever sees who you picked. They only find out if they picked you too, and then you match.`,
       cta: "Pick someone", path: "/pick", pre: "Picks are private. It takes a few seconds.",
+    },
+    hint: {
+      subject: "Want to give them a hint?",
+      label: "A small nudge",
+      title: "Want to give them a hint?",
+      body: `${hi}you picked someone on ${BRAND}. A short hint, like a class you share, can make them more likely to pick you back. They'll never see your name.`,
+      cta: "Add a hint", path: "/pick", pre: "A short hint can help. They never learn who you are.",
     },
     picked: {
       subject: "Someone thought you were interesting",

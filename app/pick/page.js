@@ -6,7 +6,7 @@ import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
 import { HINT_QUESTIONS } from "../hintQuestions";
-import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, unblockUser, useAuth } from "../firebase";
+import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, setPickHint, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -116,9 +116,12 @@ function Blocked({ show }) {
 }
 
 // The name shows on every device. Picks saved before names were kept have none, so you can add one.
-function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
+function PickRow({ pick, label, onRemove, onResume, onName, onHint, matched, busy }) {
   const [naming, setNaming] = useState(false);
   const [draft, setDraft] = useState("");
+  const [hinting, setHinting] = useState(false);
+  const [hintDraft, setHintDraft] = useState("");
+  const saveHint = (e) => { e.preventDefault(); onHint(pick.id, hintDraft.trim()); setHinting(false); };
   const save = (e) => { e.preventDefault(); if (draft.trim()) onName(pick.id, draft.trim()); setNaming(false); };
   return (
     <li className="flex items-center gap-3 py-3">
@@ -135,6 +138,21 @@ function PickRow({ pick, label, onRemove, onResume, onName, matched, busy }) {
           <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}{!label && <button onClick={() => { setDraft(""); setNaming(true); }} className="ml-2 text-xs font-normal text-stone-500 underline">Add name</button>}</p>
         )}
         <p className="text-xs text-stone-500">{pick.paused ? (matched ? "On hold while you're matched." : "On hold since your match.") : "Saved. If they pick you too, you'll both know right away."}</p>
+        {hinting ? (
+          <form onSubmit={saveHint} className="mt-1 space-y-1">
+            <textarea autoFocus value={hintDraft} onChange={(e) => setHintDraft(e.target.value.slice(0, 140))} rows={2} maxLength={140} placeholder="A hint, like “we have the same 9am class”" className="w-full resize-none rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
+            <div className="flex items-center gap-3 text-xs">
+              <button className="font-semibold text-rose-700 underline">Save hint</button>
+              <button type="button" onClick={() => setHinting(false)} className="text-stone-500 underline">Cancel</button>
+              <span className="text-stone-400">{hintDraft.length}/140. No links or contact info. They never learn who you are.</span>
+            </div>
+          </form>
+        ) : (
+          <p className="text-xs text-stone-500">
+            {pick.hint ? <>Your hint: &ldquo;{pick.hint}&rdquo; </> : null}
+            <button onClick={() => { setHintDraft(pick.hint || ""); setHinting(true); }} className="font-semibold text-rose-700 underline">{pick.hint ? "Change" : "Add a hint"}</button>
+          </p>
+        )}
       </div>
       {pick.paused && !matched && <button onClick={() => onResume(pick.id)} disabled={busy} className="shrink-0 rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">Add back</button>}
       <button onClick={() => onRemove(pick.id)} disabled={busy} className="shrink-0 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Remove</button>
@@ -477,6 +495,10 @@ export default function Pick() {
     labelPick(id, name).catch(() => {});
     setPicks((p) => p.map((x) => (x.id === id ? { ...x, label: name } : x)));
   };
+  const hintIt = async (id, hint) => {
+    try { await setPickHint(id, hint); setPicks((p) => p.map((x) => (x.id === id ? { ...x, hint } : x))); show(hint ? "Hint saved. They won't know it's you." : "Hint removed."); }
+    catch (e) { show(e.code === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less." : "Something went wrong. Please try again."); }
+  };
   const resume = async (id) => {
     setBusy(true);
     try {
@@ -567,7 +589,7 @@ export default function Pick() {
             <div className="md:p-7">
               <h2 className="text-xl font-bold">Your picks</h2>
               <ul className="mt-3 divide-y divide-rose-100">
-                {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} matched={matched} busy={busy} />)}
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} onHint={hintIt} matched={matched} busy={busy} />)}
               </ul>
               {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
             </div>

@@ -79,8 +79,18 @@ async function migrateLegacy(db, uid) {
 export async function listPicks(db, uid) {
   await migrateLegacy(db, uid);
   const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt)
-    .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null }));
+    .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null, hint: p.hint || "" }));
   return { picks, max: await maxPicksFor(db, uid) };
+}
+
+// Adds, changes or clears the hint on one of your own picks (already checked with cleanHint). If the person is a member,
+// they see the new hint next to "Person N" in the app. They aren't pinged about it, so nobody is nagged.
+export async function setPickHint(db, uid, id, hint) {
+  const ref = db.collection("picks").doc(String(id));
+  const s = await ref.get();
+  if (!s.exists || s.data().from !== uid) return false;
+  await ref.update({ hint });
+  return true;
 }
 
 // hint: an optional line (already checked with cleanHint) kept with the pick, so a member who was picked can read it in the app.

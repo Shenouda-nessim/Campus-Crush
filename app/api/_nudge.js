@@ -21,6 +21,7 @@ export const forgetOutside = (db, email) => db.collection("outsideEmails").doc(e
 // ---------------- Who can be nudged ----------------
 export const CAMPAIGNS = {
   nopicks: { label: "Members with nobody picked: “Got someone on your mind yet?”" },
+  hint: { label: "Members whose picks have no hint yet: “Want to give them a hint?”" },
   picked: { label: "Members someone has picked: “Someone thought you were interesting”" },
   outside: { label: "People emailed a note who haven't joined: one follow-up" },
 };
@@ -68,10 +69,11 @@ export async function audience(db, campaign) {
   const [users, picks, matches] = await Promise.all([
     db.collection("users").get(), db.collection("picks").get(), db.collection("matches").get(),
   ]);
-  const pickedAny = new Set(), picked = new Set();
+  const pickedAny = new Set(), picked = new Set(), noHint = new Set();
   for (const d of picks.docs) {
     const p = d.data();
     pickedAny.add(p.from);
+    if (p.active && !p.hint && now - (p.createdAt || 0) > DAY) noHint.add(p.from);   // a day old, so they've had time to add one
     if (p.active && p.toUid && p.toUid !== p.from) picked.add(p.toUid);
   }
   const matched = new Set();
@@ -82,6 +84,7 @@ export async function audience(db, campaign) {
     if (!u.email || matched.has(d.id) || suppressed.has(emailHmac(u.email))) continue;
     if (campaign === "nopicks" && (pickedAny.has(d.id) || now - (u.createdAt || 0) < DAY)) continue;
     if (campaign === "picked" && !picked.has(d.id)) continue;
+    if (campaign === "hint" && !noHint.has(d.id)) continue;
     const uh = scramble("nudgeu", u.email);
     if (recent.has(uh)) continue;
     const key = sentKey(campaign, d.id);

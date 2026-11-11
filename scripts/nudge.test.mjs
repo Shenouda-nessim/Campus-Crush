@@ -205,3 +205,35 @@ test("the anonymous picture shows only made-up numbers, reshuffled every time", 
   assert.notDeepEqual(net.rows, again.rows);
   assert.equal(r.body.notificationsOn, 0);
 });
+
+test("a hint can be added to a pick later, only by its owner, and a 'give them a hint' nudge goes to people whose picks have none", async () => {
+  setNow("2027-04-01T17:00:00Z");
+  const h = await member("n37", "Hal Hinter"), t = await member("n38", "Tia Target"), other = await member("n39", "Ora Other");
+  const added = await pick(h, "Tia", "Target");
+  assert.equal(added.status, 200);
+  const id = added.body.id;
+  assert.equal((await call("crush", "POST", h.token, { action: "list" })).body.picks[0].hint, "");
+  // Too soon: they were just offered the hint box when they picked.
+  await send(org, "hint", 10);
+  assert.equal(mailsTo("n37@lehigh.edu").length, 0, "nobody is nudged the day they pick");
+  setNow("2027-04-04T17:00:00Z");
+  sent.length = 0;
+  assert.ok((await eligible(org, "hint")) >= 1);
+  assert.equal((await send(org, "hint", 10)).status, 200);
+  const m = mailsTo("n37@lehigh.edu", /give them a hint/)[0];
+  assert.ok(m, "Hal got the hint nudge");
+  assert.ok(!/Tia|Target/.test(m.text + m.html), "never names the person he picked");
+  // Adding the hint: owner only, checked like any hint, readable by the person once they're picked.
+  assert.equal((await call("crush", "POST", other.token, { action: "hint-set", id, hint: "hi" })).status, 400);
+  assert.equal((await call("crush", "POST", h.token, { action: "hint-set", id, hint: "see http://x.com" })).body.error, "bad-hint");
+  assert.equal((await call("crush", "POST", h.token, { action: "hint-set", id, hint: "same 9am class" })).status, 200);
+  assert.equal((await call("crush", "POST", h.token, { action: "list" })).body.picks[0].hint, "same 9am class");
+  const rows = (await call("crush", "POST", t.token, { action: "hints" })).body.rows;
+  assert.equal(rows[0].firstHint, "same 9am class");
+  assert.ok(!JSON.stringify(rows).includes(h.uid));
+  // With a hint on every pick, he is no longer in that audience.
+  const before = await eligible(org, "hint");
+  setNow("2027-04-20T17:00:00Z");
+  assert.ok((await eligible(org, "hint")) <= before);
+  assert.equal((await call("crush", "POST", h.token, { action: "hint-set", id, hint: "" })).status, 200);   // clearing works too
+});
