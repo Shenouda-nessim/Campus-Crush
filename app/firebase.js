@@ -30,7 +30,7 @@ export const auth = () => {
 };
 const db = () => getFirestore(app());
 
-export const isLehighEmail = (e) => /^[^\s@]+@lehigh\.edu$/i.test(e.trim());
+export { isCollegeEmail } from "./schools";   // any college (.edu) email; which school is decided in schools.js
 
 // ---------------- Sign-in (one step for new and returning students) ----------------
 const PENDING = "cc_pending";

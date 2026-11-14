@@ -1,4 +1,5 @@
-import { LEHIGH, allow, json, requireStudent } from "../_server.js";
+import { allow, isCollegeEmail, json, requireStudent } from "../_server.js";
+import { sameSchool } from "../../schools.js";
 import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, nameIsMember, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint, setPickHint } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
 
@@ -79,7 +80,8 @@ export async function POST(req) {
   const name = `${first} ${last}`;
   if (!NAME_PART.test(first) || !NAME_PART.test(last) || !isFullName(nameKey(name))) return json({ error: "bad-name" }, 400);
   const email = String(body?.email || "").trim().toLowerCase();
-  if (email && !LEHIGH.test(email)) return json({ error: "bad-email" }, 400);
+  if (email && !isCollegeEmail(email)) return json({ error: "bad-email" }, 400);
+  if (email && !sameSchool(email, me.email)) return json({ error: "other-school" }, 400);   // people can only add someone at their own school
   if (email && email === me.email) return json({ error: "not-yourself" }, 400);
   if (body?.note && !email) return json({ error: "note-needs-email" }, 400);
   const hint = cleanHint(body?.hint);

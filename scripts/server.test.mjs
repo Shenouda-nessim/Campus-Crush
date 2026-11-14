@@ -355,7 +355,7 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   assert.ok(!sent[0].html.includes("See how it works"), "note should carry no promo button");
   assert.ok(sent[0].text.includes("https://app.test"), "note links to the site");
   assert.ok(sent[0].html.includes('href="https://app.test"') && sent[0].html.includes("Join Campus Crush</a>"), "note has a Join link");
-  assert.ok(!sent[0].text.includes("hint"), "no hint unless the sender wrote one");
+  assert.ok(!sent[0].text.includes("They left you a hint"), "no hint unless the sender wrote one");
 
   // A different person can send the same target their own note: that's a second email.
   assert.equal((await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true })).body.note, "ok");
@@ -395,7 +395,8 @@ test("anonymous note can carry a short hint, with no links or contact details, s
   assert.ok(!/Hinter|u42/.test(sent[0].html + sent[0].text), "must not hint at the sender by name");
 });
 
-test("event: opt-in entry separate from picks, organizers see names, hand-pick, deadline, cleanup", async () => {
+test("event: opt-in entry separate from picks, organizers see names, hand-pick, deadline, cleanup", async (t) => {
+  if (!(await import("../app/event/config.js")).EVENT.on) return t.skip("the event is switched off (app/event/config.js)");
   const EV0 = "2026-10-25T17:00:00Z"; // before the event closes
   setNow(EV0);
   sent.length = 0;

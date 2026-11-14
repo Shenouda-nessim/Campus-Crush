@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Logo, card, btn } from "../lib";
-import { clearPending, completeLink, hasProfile, isLehighEmail, isLink, logOut, readPending } from "../firebase";
+import { clearPending, completeLink, hasProfile, isCollegeEmail, isLink, logOut, readPending } from "../firebase";
 import { BRAND } from "../brand";
 
 const field = "w-full rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-pink-400";
@@ -21,9 +21,9 @@ export default function Verify() {
     setError("");
     try {
       const cred = await completeLink(addr);
-      if (!isLehighEmail(cred.user.email || "")) {
+      if (!isCollegeEmail(cred.user.email || "")) {
         await logOut();
-        setError(`${BRAND} is only for @lehigh.edu emails.`);
+        setError("Sign in with your college email.");
         return setStep("invalid");
       }
       clearPending();
@@ -52,8 +52,8 @@ export default function Verify() {
           {step === "email" && (
             <form onSubmit={(e) => { e.preventDefault(); finish(email); }} className="space-y-3 text-left">
               <h2 className="text-lg font-bold">Confirm your email</h2>
-              <p className="text-sm text-stone-600">Enter the @lehigh.edu email you used to sign in.</p>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" className={field} />
+              <p className="text-sm text-stone-600">Enter the college email you used to sign in.</p>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@school.edu" className={field} />
               {error && <p className="text-sm text-red-600">{error}</p>}
               <button className={`${btn} w-full`}>Continue</button>
             </form>

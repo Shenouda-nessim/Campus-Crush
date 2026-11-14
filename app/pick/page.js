@@ -6,7 +6,7 @@ import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
 import { HINT_QUESTIONS } from "../hintQuestions";
-import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isLehighEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, setPickHint, unblockUser, useAuth } from "../firebase";
+import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isCollegeEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, setPickHint, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -14,8 +14,8 @@ const read = (k) => { try { return localStorage.getItem(k); } catch { return nul
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const labels = () => { try { return JSON.parse(read(LABELS) || "{}"); } catch { return {}; } };
 
-// The message friends receive: short, Lehigh-only, with the link right after.
-const INVITE_TEXT = "Lehigh students only. Join:";
+// The message friends receive: short, college-only, with the link right after.
+const INVITE_TEXT = "College students only. Join:";
 
 const ico = { className: "h-5 w-5", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", viewBox: "0 0 24 24", "aria-hidden": true };
 const BellIcon = ({ off }) => (
@@ -168,7 +168,7 @@ function AddForm({ full, matched, onAdded }) {
   const [hint, setHint] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const validEmail = isLehighEmail(email);
+  const validEmail = isCollegeEmail(email);
 
   // Once a full name is typed, we quietly check whether that one person is on the app. If so they'll be notified there,
   // so the email invite isn't offered. Names already checked are remembered, so retyping doesn't use up the daily limit.
@@ -198,7 +198,7 @@ function AddForm({ full, matched, onAdded }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!first.trim() || !last.trim()) return setError("Enter their first and last name.");
-    if (invite && !validEmail) return setError("Add their @lehigh.edu email to send the anonymous note, or uncheck it.");
+    if (invite && !validEmail) return setError("Add their school email to send the anonymous note, or uncheck it.");
     setError("");
     setBusy(true);
     try {
@@ -216,7 +216,8 @@ function AddForm({ full, matched, onAdded }) {
       setError(
         c === "not-yourself" ? "That's your own email."
         : c === "bad-name" ? "Enter their real first and last name."
-        : c === "bad-email" ? "Use their @lehigh.edu email, or leave it blank."
+        : c === "bad-email" ? "Use their school email, or leave it blank."
+        : c === "other-school" ? "You can only add people at your own school."
         : c === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less."
         : c === "matched" ? "You're matched right now. You can add picks when the match ends."
         : c === "full" ? "You already have 5 picks. Remove one first."
@@ -254,13 +255,13 @@ function AddForm({ full, matched, onAdded }) {
       </label>
       {note && (
         <div className="space-y-3">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their Lehigh email" autoComplete="off" className={field} />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their school email" autoComplete="off" className={field} />
           <details className="text-xs text-stone-500">
             <summary className="cursor-pointer font-semibold underline">Can&apos;t find their email?</summary>
             <ol className="mt-2 list-decimal space-y-1 rounded-xl bg-rose-50 p-3 pl-7 text-stone-600">
-              <li>Open your Lehigh Gmail and tap <b>Compose</b>.</li>
+              <li>Open your school email and tap <b>Compose</b>.</li>
               <li>Start typing their name in the <b>To</b> field.</li>
-              <li>Their @lehigh.edu address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
+              <li>Their school address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
             </ol>
           </details>
         </div>

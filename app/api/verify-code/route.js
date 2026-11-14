@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { LEHIGH, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json, bump, sessionCookie } from "../_server.js";
+import { isCollegeEmail, MAX_ATTEMPTS, emailId, getAdmin, hashCode, json, bump, sessionCookie } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -9,7 +9,7 @@ export async function POST(req) {
   try { ({ email, code } = await req.json()); } catch { return json({ error: "bad-request" }, 400); }
   email = String(email || "").trim().toLowerCase();
   code = String(code || "").replace(/\D/g, "");
-  if (!LEHIGH.test(email) || code.length !== 6) return json({ error: "bad-request" }, 400);
+  if (!isCollegeEmail(email) || code.length !== 6) return json({ error: "bad-request" }, 400);
 
   let fb;
   try { fb = getAdmin(); } catch { return json({ error: "not-configured" }, 503); }

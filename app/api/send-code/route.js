@@ -1,14 +1,14 @@
 import crypto from "node:crypto";
-import { CODE_TTL_MS, LEHIGH, allow, bump, codeEmail, emailId, getAdmin, hashCode, ipOf, json, mailConfigured, sendMail } from "../_server.js";
+import { CODE_TTL_MS, isCollegeEmail, allow, bump, codeEmail, emailId, getAdmin, hashCode, ipOf, json, mailConfigured, sendMail } from "../_server.js";
 
 export const runtime = "nodejs";
 
-// Sends a 6-digit sign-in code to a @lehigh.edu address (rate limited per address).
+// Sends a 6-digit sign-in code to a college (.edu) address (rate limited per address).
 export async function POST(req) {
   let email;
   try { ({ email } = await req.json()); } catch { return json({ error: "bad-request" }, 400); }
   email = String(email || "").trim().toLowerCase();
-  if (!LEHIGH.test(email)) return json({ error: "not-lehigh" }, 400);
+  if (!isCollegeEmail(email)) return json({ error: "not-college" }, 400);
 
   let fb;
   try {

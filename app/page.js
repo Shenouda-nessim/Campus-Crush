@@ -6,7 +6,7 @@ import { Shell, Logo, card, btn, field } from "./lib";
 import { BRAND } from "./brand";
 import { EVENT, eventOpen } from "./event/config";
 import {
-  USE_CODES, hasProfile, isLehighEmail, requestCode, savePending, sendLink, submitCode, useAuth,
+  USE_CODES, hasProfile, isCollegeEmail, requestCode, savePending, sendLink, submitCode, useAuth,
 } from "./firebase";
 
 const scenes = [
@@ -26,7 +26,7 @@ const faqs = [
   ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
   ["What is the anonymous note?", `An optional email to your pick, saying only that someone on ${BRAND} connected with them, plus a short hint if you add one. It never says who. You can send one to any person once.`],
   ["What happens if we match?", "You both get a notification right away. For 48 hours you can each choose what to share, like a phone number, Instagram or Snapchat, and it's only shown once you both share. Then the match is removed."],
-  ["Who can join?", `Lehigh students who are 18 or older, verified with an @lehigh.edu email. ${BRAND} is not affiliated with Lehigh University. It’s free.`],
+  ["Who can join?", `College students who are 18 or older, verified with a school (.edu) email. Each school is its own private group, so you only ever see and match with people at your own school. ${BRAND} is not affiliated with any college or university. It’s free.`],
 ];
 
 export default function Home() {
@@ -64,7 +64,7 @@ export default function Home() {
   const submit = async (e) => {
     e.preventDefault();
     const clean = email.trim().toLowerCase();
-    if (!isLehighEmail(clean)) return setError("Please use your @lehigh.edu email.");
+    if (!isCollegeEmail(clean)) return setError("Sign in with your college email.");
     setError("");
     setBusy(true);
     try { localStorage.setItem("cc_last_email", clean); } catch {}
@@ -130,7 +130,7 @@ export default function Home() {
       {mode === "code" ? (
         <form onSubmit={verify} className={`${card} space-y-3`}>
           <h2 className="text-lg font-bold">Enter your code</h2>
-          <p className="text-sm text-stone-600">We emailed a 6-digit code to <b>{email.trim().toLowerCase()}</b>. Paste it here to confirm you&apos;re a Lehigh student.</p>
+          <p className="text-sm text-stone-600">We emailed a 6-digit code to <b>{email.trim().toLowerCase()}</b>. Paste it here to confirm it&apos;s your school email.</p>
           <input
             value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="123456"
@@ -147,7 +147,7 @@ export default function Home() {
       ) : mode === "sent" ? (
         <div className={`${card} space-y-3 text-center`}>
           <h2 className="text-lg font-bold">Check your email</h2>
-          <p className="text-sm text-stone-600">We sent a sign-in link to <b>{email.trim().toLowerCase()}</b>. Open it on this device to confirm you&apos;re a Lehigh student.</p>
+          <p className="text-sm text-stone-600">We sent a sign-in link to <b>{email.trim().toLowerCase()}</b>. Open it on this device to confirm it&apos;s your school email.</p>
           <p className="text-xs text-stone-500">Can&apos;t find it? Check your spam or junk folder, or wait a minute.</p>
           <button onClick={() => setMode("email")} className="text-sm text-stone-500 underline">Use a different email</button>
         </div>
@@ -155,11 +155,11 @@ export default function Home() {
         <form onSubmit={submit} className={`${card} space-y-3 shadow-lg shadow-rose-200/60`}>
           <h2 className="text-lg font-bold">Get started</h2>
           {fromEvent && eventOpen() && <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-900">Sign up below, then tap <b>Enter</b> on your home screen to be in the running for a date with {EVENT.person}.</p>}
-          <p className="text-sm text-stone-600">Enter your Lehigh email. New or returning, it’s the same step. We’ll email you a {USE_CODES ? "6-digit code" : "sign-in link"}.</p>
-          <input id="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@lehigh.edu" autoComplete="email" className={field} />
+          <p className="text-sm text-stone-600">Enter your college email. New or returning, it’s the same step. We’ll email you a {USE_CODES ? "6-digit code" : "sign-in link"}.</p>
+          <input id="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@school.edu" autoComplete="email" className={field} />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button disabled={busy} className={`${btn} w-full`}>{busy ? "Sending…" : "Continue"}</button>
-          <p className="text-center text-xs text-stone-400">Free. Lehigh students, 18+.</p>
+          <p className="text-center text-xs text-stone-400">Free. College students, 18+.</p>
         </form>
       )}
     </div>
@@ -176,7 +176,7 @@ export default function Home() {
 
       <section className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
         <div className="text-center lg:text-left">
-          <h1 className="text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">Find out if someone at Lehigh is into you too.</h1>
+          <h1 className="text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">Find out if someone at your school is into you too.</h1>
           <p className="mt-4 text-lg text-stone-600 lg:text-xl">
             Secretly pick someone. If they pick you back, you both find out instantly. If not, <b className="text-rose-950">nobody ever knows</b>.
           </p>
@@ -201,7 +201,7 @@ export default function Home() {
 
       <section className="mx-auto mt-20 max-w-3xl">
         <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Let them know someone’s interested</h2>
-        <p className="mt-3 text-stone-600">Not sure they’re on {BRAND}? Add their Lehigh email when you pick them, and we’ll send them a short anonymous note. They’ll never know it’s you.</p>
+        <p className="mt-3 text-stone-600">Not sure they’re on {BRAND}? Add their school email when you pick them, and we’ll send them a short anonymous note. They’ll never know it’s you.</p>
         <div className="mt-5 rounded-2xl border border-rose-200 bg-white p-5">
           <p className="text-xs font-bold uppercase tracking-widest text-rose-600">What they receive</p>
           <p className="mt-2 font-semibold text-rose-950">Someone on {BRAND} connected with you</p>
@@ -245,7 +245,7 @@ export default function Home() {
       <footer className="mt-20 border-t border-rose-200 pt-6 pb-6 text-center text-xs text-stone-500">
         <p><Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
         <p className="mt-2">Contact: <a href="mailto:campuscrushhhh@gmail.com" className="underline">campuscrushhhh@gmail.com</a></p>
-        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is not affiliated with Lehigh University.</p>
+        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is not affiliated with any college or university.</p>
       </footer>
     </Shell>
   );

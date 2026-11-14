@@ -28,10 +28,23 @@ const post = async (route, body) => {
 };
 const lastCode = () => sent.at(-1).text.match(/code is (\d{6})/)[1];
 
-test("rejects non-Lehigh addresses", async () => {
-  const r = await post("send-code", { email: "someone@gmail.com" });
-  assert.equal(r.status, 400);
+test("rejects addresses that are not college (.edu) emails", async () => {
+  for (const email of ["someone@gmail.com", "x@school.edu.evil.com", "x@edu", "x@school.edux"]) {
+    const r = await post("send-code", { email });
+    assert.equal(r.status, 400, email);
+    assert.equal(r.body.error, "not-college", email);
+  }
   assert.equal(sent.length, 0);
+});
+
+test("any college email can sign in, not only Lehigh: a non-Lehigh .edu and a student subdomain", async () => {
+  for (const email of ["kim@stanford.edu", "lee@student.lehigh.edu"]) {
+    const r = await post("send-code", { email });
+    assert.equal(r.status, 200, email);
+    const ok = await post("verify-code", { email, code: lastCode() });
+    assert.equal(ok.status, 200, email);
+    assert.ok(ok.body.token);
+  }
 });
 
 test("sends a designed email with a 6-digit code, then signs in once", async () => {

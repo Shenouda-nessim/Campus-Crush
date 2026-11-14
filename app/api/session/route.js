@@ -1,4 +1,4 @@
-import { LEHIGH, allow, clearedSessionCookie, emailId, getAdmin, ipOf, json, readSession } from "../_server.js";
+import { isCollegeEmail, allow, clearedSessionCookie, emailId, getAdmin, ipOf, json, readSession } from "../_server.js";
 
 export const runtime = "nodejs";
 
@@ -20,7 +20,7 @@ export async function POST(req) {
   if (!uid) return none();
   try {
     const user = await fb.auth.getUser(uid); // deleted accounts can't come back
-    if (!user.emailVerified || !LEHIGH.test(user.email || "")) return none();
+    if (!user.emailVerified || !isCollegeEmail(user.email || "")) return none();
   } catch { return none(); }
   return json({ token: await fb.auth.createCustomToken(uid) });
 }

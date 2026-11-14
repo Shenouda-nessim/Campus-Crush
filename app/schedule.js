@@ -1,4 +1,4 @@
-// The weekly reveal: every Friday at 6:00 PM Lehigh time (America/New_York, daylight saving aware).
+// The weekly reveal: every Friday at 6:00 PM New York time (America/New_York, daylight saving aware).
 // Used by both the browser (countdowns) and the server (deciding what is revealed).
 const TZ = "America/New_York";
 export const REVEAL_DOW = 5; // Friday (0 = Sunday)

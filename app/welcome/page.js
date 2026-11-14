@@ -61,7 +61,7 @@ export default function Welcome() {
           <label className="flex items-start gap-2 text-xs text-stone-600">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-rose-600" />
             <span>
-              I am a Lehigh student, I&apos;m 18 or older, and I agree to the{" "}
+              I am a college student, I&apos;m 18 or older, and I agree to the{" "}
               <Link href="/terms" className="font-semibold text-rose-600 underline">Terms</Link> and{" "}
               <Link href="/privacy" className="font-semibold text-rose-600 underline">Privacy Policy</Link>.
             </span>

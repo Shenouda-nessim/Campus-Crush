@@ -23,7 +23,12 @@ test("a student can read only their own profile", async () => {
   await assertFails(getDocs(collection(as("ann"), "users")));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "users/ann")));
   await assertFails(getDoc(doc(as("ann", false), "users/ann")));                    // unverified email
-  await assertFails(getDoc(doc(as("ann", true, "gmail.com"), "users/ann")));         // not Lehigh
+  await assertFails(getDoc(doc(as("ann", true, "gmail.com"), "users/ann")));         // not a college email
+  await assertFails(getDoc(doc(as("ann", true, "school.edu.evil.com"), "users/ann"))); // only a real .edu address counts
+  await seed("users/kim", { name: "Kim Park", email: "kim@stanford.edu" });
+  await assertSucceeds(getDoc(doc(as("kim", true, "stanford.edu"), "users/kim")));    // any college can read its own profile
+  await assertSucceeds(getDoc(doc(as("kim", true, "student.stanford.edu"), "users/kim")));
+  await assertFails(getDoc(doc(as("ann", true, "stanford.edu"), "users/bob")));        // still only your own
 });
 
 test("the browser can never write profiles, crushes, matches or anything else", async () => {

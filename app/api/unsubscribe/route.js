@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { LEHIGH, emailHmac, fromB64, getAdmin, json, nowMs, unsubSig } from "../_server.js";
+import { isCollegeEmail, emailHmac, fromB64, getAdmin, json, nowMs, unsubSig } from "../_server.js";
 import { forgetOutside } from "../_nudge.js";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function POST(req) {
   const sig = String(body?.s || "");
   const good = unsubSig(email);
   const a = Buffer.from(sig), b = Buffer.from(good);
-  if (!LEHIGH.test(email) || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json({ error: "bad-link" }, 400);
+  if (!isCollegeEmail(email) || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return json({ error: "bad-link" }, 400);
   let fb;
   try { fb = getAdmin(); } catch { return json({ error: "not-configured" }, 503); }
   await fb.db.collection("suppress").doc(emailHmac(email)).set({ at: nowMs() });

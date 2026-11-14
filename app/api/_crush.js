@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import {
-  LEHIGH, allow, appUrl, bump, openLabel, sealLabel, emailHmac, hintNewsEmail, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, scramble, sendMail,
+  allow, appUrl, bump, openLabel, sealLabel, emailHmac, hintNewsEmail, mailConfigured, matchEmail, nameHmac, noteEmail, nowMs, pushConfigured, pushToUser, scramble, sendMail,
   unsubHeaders, unsubUrl,
 } from "./_server.js";
 import { forgetOutside, keepOutside } from "./_nudge.js";
 import { BRAND } from "../brand.js";
 import { isFullName, nameKey } from "../nameKey.js";
+import { isCollegeEmail, sameSchool, schoolOf, scopedKey } from "../schools.js";
 import { HINT_QUESTIONS } from "../hintQuestions.js";
 import { MATCH_WINDOW_MS } from "../schedule.js";
 
@@ -17,9 +18,14 @@ export async function memberByEmail(db, email) {
   return s.exists ? s.data().uid : null;
 }
 
-// Only counts if exactly one member has that full name.
-export async function memberByName(db, key) {
-  const snap = await db.collection("directory").where("nameKey", "==", key).limit(2).get();
+// Each school is its own pool. Everything here finds people only inside one school, so nothing ever reaches another school.
+export async function schoolOfUid(db, uid) {
+  return schoolOf((await db.collection("users").doc(uid).get()).data()?.email);
+}
+
+// Only counts if exactly one member OF THAT SCHOOL has that full name.
+export async function memberByName(db, school, key) {
+  const snap = await db.collection("directory").where("nameKey", "==", scopedKey(school, key)).limit(2).get();
   return snap.size === 1 ? snap.docs[0].id : null;
 }
 
@@ -31,7 +37,7 @@ export async function memberByName(db, key) {
 export const NAME_CHECKS_PER_DAY = 25;
 export async function nameIsMember(db, uid, name) {
   if (!(await allow(db, `namecheck_${uid}`, { max: NAME_CHECKS_PER_DAY, windowMs: DAY }))) return false;
-  const found = await memberByName(db, nameKey(name));
+  const found = await memberByName(db, await schoolOfUid(db, uid), nameKey(name));
   if (!found || found === uid) return false;
   return !(await isBlockedEither(db, uid, found));
 }
@@ -98,12 +104,14 @@ export async function addPick(db, uid, { name, email, hint = "" }) {
   await migrateLegacy(db, uid);
   const now = nowMs();
   const key = nameKey(name);
-  // The email is the best way to find someone, but people have more than one Lehigh address. If it matches nobody, a
+  const school = await schoolOfUid(db, uid);
+  if (email && !sameSchool(email, (await db.collection("users").doc(uid).get()).data()?.email)) return { error: "other-school" };
+  // The email is the best way to find someone, but people have more than one school address. If it matches nobody, a
   // name that belongs to exactly one member still finds them.
-  const found = (email ? await memberByEmail(db, email) : null) || (await memberByName(db, key));
+  const found = (email ? await memberByEmail(db, email) : null) || (await memberByName(db, school, key));
   const toUid = found && found !== uid ? found : null;
   const toEmailHash = email ? emailHmac(email) : null;
-  const toNameHash = nameHmac(key);
+  const toNameHash = nameHmac(scopedKey(school, key));   // per school, so a name never reaches another school
   const id = `${uid}_${(toEmailHash || toNameHash).slice(0, 32)}`;
 
   if (await currentMatch(db, uid, now)) return { error: "matched" };
@@ -257,9 +265,9 @@ export async function hideHint(db, uid, id) {
 }
 
 // A question is about a class, place or time, not a person. A capital letter in the middle of a sentence usually means a
-// name ("are you Sarah?"), so those are turned away, except days, months, "I" and Lehigh. Lowercase names can still slip
+// name ("are you Sarah?"), so those are turned away, except days, months, and "I". Lowercase names can still slip
 // through, which is fine: the other person sees the question first and can simply not answer.
-const NOT_NAMES = new Set(["I", "I'm", "I'd", "I'll", "I've", "Lehigh", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+const NOT_NAMES = new Set(["I", "I'm", "I'd", "I'll", "I've", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]);
 export function cleanQuestion(raw) {
   const q = cleanHint(raw);
@@ -333,11 +341,12 @@ export async function removePick(db, uid, id) {
 // When a new student joins, any saved picks that were waiting for them find them.
 export async function linkPending(db, uid, email, name) {
   const key = nameKey(name);
+  const school = schoolOf(email);
   await forgetOutside(db, email);   // they joined, so the locked address kept for a follow-up is deleted
   const byEmail = await db.collection("picks").where("toEmailHash", "==", emailHmac(email)).where("toUid", "==", null).get();
   for (const d of byEmail.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
-  if (await memberByName(db, key) === uid) {
-    const byName = await db.collection("picks").where("toNameHash", "==", nameHmac(key)).where("toUid", "==", null).get();
+  if (await memberByName(db, school, key) === uid) {
+    const byName = await db.collection("picks").where("toNameHash", "==", nameHmac(scopedKey(school, key))).where("toUid", "==", null).get();
     for (const d of byName.docs) if (d.data().from !== uid) await d.ref.update({ toUid: uid });
   }
 }
@@ -369,6 +378,7 @@ async function createMatch(db, x, y, now) {
   const created = await db.runTransaction(async (tx) => {
     const [exists, ua, ub] = await Promise.all([tx.get(ref), tx.get(db.collection("users").doc(a)), tx.get(db.collection("users").doc(b))]);
     if (exists.exists) return false;
+    if (!sameSchool(ua.data()?.email, ub.data()?.email)) return false;   // a safety net: nothing ever matches across schools
     tx.set(ref, { members: [a, b], names: { [a]: ua.data()?.name || "", [b]: ub.data()?.name || "" }, createdAt: now, expiresAt: now + MATCH_WINDOW_MS, contacts: {} });
     return true;
   });
@@ -501,7 +511,8 @@ export const NOTES_PER_WEEK_PER_PERSON = 3;
 
 export async function sendAnonymousNote(db, uid, email, hint = "") {
   email = String(email || "").trim().toLowerCase();
-  if (!LEHIGH.test(email)) return "not-lehigh";
+  if (!isCollegeEmail(email)) return "not-college";
+  if (!sameSchool(email, (await db.collection("users").doc(uid).get()).data()?.email)) return "other-school";   // notes only go to people at your own school
   if (!mailConfigured()) return "not-configured";
   const h = emailHmac(email);
   if ((await db.collection("suppress").doc(h).get()).exists) return "ok";   // they unsubscribed

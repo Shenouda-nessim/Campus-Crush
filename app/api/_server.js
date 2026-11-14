@@ -5,8 +5,10 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { BRAND } from "../brand.js";
+import { isCollegeEmail } from "../schools.js";
 
-export const LEHIGH = /^[^\s@]+@lehigh\.edu$/i;
+// Any college email (.edu). Which school it belongs to is decided in app/schools.js.
+export { isCollegeEmail };
 export const CODE_TTL_MS = 10 * 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 
@@ -94,7 +96,7 @@ export async function requireStudent(req) {
   try { fb = getAdmin(); } catch { throw json({ error: "not-configured" }, 503); }
   try {
     const t = await fb.auth.verifyIdToken(idToken);
-    if (!t.email_verified || !LEHIGH.test(t.email || "")) throw new Error("not-lehigh");
+    if (!t.email_verified || !isCollegeEmail(t.email || "")) throw new Error("not-college");
     return { uid: t.uid, email: t.email.toLowerCase(), fb };
   } catch {
     throw json({ error: "signed-out" }, 401);
@@ -238,7 +240,7 @@ export function noteEmail(unsub, hint = "") {
     "",
     ...(hint ? ["They left you a hint:", `"${hint}"`, ""] : []),
     "We can't tell you who, and nobody ever will unless you both pick each other.",
-    `${BRAND} is a private app for Lehigh students. Nothing is shared unless you both pick each other.`,
+    `${BRAND} is a private app for college students. Nothing is shared unless you both pick each other.`,
     "",
     "Once you join, you can ask for a hint about who it was.",
     `Curious? ${site}`,
@@ -249,10 +251,10 @@ export function noteEmail(unsub, hint = "") {
     ? `<p style="margin:20px 0 0;background:#f5f1ef;border-radius:12px;padding:16px 18px;font-size:16px;line-height:24px;color:#1c1917;"><span style="display:block;margin-bottom:4px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#78716c;font-weight:700;">Their hint</span>&ldquo;${escapeHtml(hint)}&rdquo;</p>`
     : "";
   const html = frame({
-    preheader: hint ? "They left you a hint. They'll stay anonymous." : "A Lehigh student wanted you to know. They'll stay anonymous.",
+    preheader: hint ? "They left you a hint. They'll stay anonymous." : "A student at your school wanted you to know. They'll stay anonymous.",
     label: "A quiet hello",
     title: `Someone on ${BRAND} connected with you`,
-    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for Lehigh students. Once you join, you can ask for a hint about who it was.`,
+    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for college students. Once you join, you can ask for a hint about who it was.`,
     extra: `${hintBlock}<p style="margin:20px 0 0;font-size:16px;line-height:24px;"><a href="${site}" style="color:#be123c;font-weight:700;">Join ${BRAND}</a></p>`,
     footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
   });
@@ -326,7 +328,7 @@ export function nudgeEmail(kind, unsub, first = "") {
       subject: "Got someone on your mind yet?",
       label: "A small nudge",
       title: "Got someone on your mind yet?",
-      body: `${hi}no pressure, but if there's someone at Lehigh you've been curious about, you can pick them in a few seconds. Even if you're shy about it, nobody ever sees who you picked. They only find out if they picked you too, and then you match.`,
+      body: `${hi}no pressure, but if there's someone at your school you've been curious about, you can pick them in a few seconds. Even if you're shy about it, nobody ever sees who you picked. They only find out if they picked you too, and then you match.`,
       cta: "Pick someone", path: "/pick", pre: "Picks are private. It takes a few seconds.",
     },
     hint: {
