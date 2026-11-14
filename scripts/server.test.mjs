@@ -40,7 +40,7 @@ async function signedIn(handle) {
 // A student who has signed in and joined (as a founder, so no invite needed).
 async function member(handle, name, phone = "6105550100") {
   const s = await signedIn(handle);
-  const r = await call("join", "POST", s.token, { name, phone }, { "x-forwarded-for": "10.1." + s.uid.slice(0, 6) });
+  const r = await call("join", "POST", s.token, { agree: true, name, phone }, { "x-forwarded-for": "10.1." + s.uid.slice(0, 6) });
   assert.equal(r.status, 200, `join ${handle}: ${JSON.stringify(r.body)}`);
   return s;
 }
@@ -88,17 +88,17 @@ test("joining: open to any student, one personal link credits friends, good name
   assert.equal((await call("invites", "POST", f.token, {})).body.code, inv.code); // always the same personal code
 
   const guest = await signedIn("guest1");
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus", phone: "6105550100", invite: invites[0].code })).body.error, "bad-name");
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "(610) 555-0100", invite: invites[0].code })).status, 200);
+  assert.equal((await call("join", "POST", guest.token, { agree: true, name: "Gus", phone: "6105550100", invite: invites[0].code })).body.error, "bad-name");
+  assert.equal((await call("join", "POST", guest.token, { agree: true, name: "Gus Guest", phone: "(610) 555-0100", invite: invites[0].code })).status, 200);
 
   // A friend’s link is credited, and counts each person who joins with it.
   const guest2 = await signedIn("guest2");
-  assert.equal((await call("join", "POST", guest2.token, { name: "Gia Guest", phone: "6105550100", invite: invites[0].code })).status, 200);
+  assert.equal((await call("join", "POST", guest2.token, { agree: true, name: "Gia Guest", phone: "6105550100", invite: invites[0].code })).status, 200);
   assert.equal((await call("invites", "POST", f.token, {})).body.uses, 2);
   // Joining needs no invite at all, and a wrong code is ignored.
   const g3 = await signedIn("guest3"), g4 = await signedIn("guest4");
-  assert.equal((await call("join", "POST", g3.token, { name: "Gil Guest", phone: "6105550100" })).status, 200);
-  assert.equal((await call("join", "POST", g4.token, { name: "Gwen Guest", phone: "6105550100", invite: "ZZZZZZZZ" })).status, 200);
+  assert.equal((await call("join", "POST", g3.token, { agree: true, name: "Gil Guest", phone: "6105550100" })).status, 200);
+  assert.equal((await call("join", "POST", g4.token, { agree: true, name: "Gwen Guest", phone: "6105550100", invite: "ZZZZZZZZ" })).status, 200);
   assert.equal((await call("invites", "POST", f.token, {})).body.uses, 2);
   // Each new member gets their own personal code (50 friends), and is searchable internally.
   const mine = (await call("invites", "POST", guest.token, {})).body;
@@ -108,7 +108,7 @@ test("joining: open to any student, one personal link credits friends, good name
   assert.equal(dir.nameKey, "gus guest");
   assert.ok((await db.collection("emailIndex").get()).size > 0);
   // Joining twice is harmless.
-  assert.equal((await call("join", "POST", guest.token, { name: "Gus Guest", phone: "6105550100" })).body.already, true);
+  assert.equal((await call("join", "POST", guest.token, { agree: true, name: "Gus Guest", phone: "6105550100" })).body.already, true);
   // The public counter went up.
   const stats = (await db.collection("meta").doc("stats").get()).data();
   assert.ok(stats.signups >= 2);
@@ -191,7 +191,7 @@ test("a pick on someone who joins later finds them silently, and matches the mom
   const f = await member("u11", "Finn Founder");
   const code = (await call("invites", "POST", f.token, {})).body.code;
   const nb = await signedIn("newbie");
-  assert.equal((await call("join", "POST", nb.token, { name: "Newbie Joiner", phone: "6105550111", invite: code })).status, 200);
+  assert.equal((await call("join", "POST", nb.token, { agree: true, name: "Newbie Joiner", phone: "6105550111", invite: code })).status, 200);
   assert.equal((await pickDocs(x.uid))[0].toUid, nb.uid);                  // linked quietly, nothing was sent
   assert.equal(sent.filter((m) => m.to.includes("newbie@lehigh.edu")).length, 0);
 

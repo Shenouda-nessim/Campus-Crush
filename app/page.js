@@ -16,13 +16,13 @@ const scenes = [
 ];
 
 const privacy = [
-  ["Nobody can see who’s on it.", "There’s no member list and no search."],
-  ["Nobody sees who you picked.", "Your picks are stored encrypted and shown only to you."],
-  ["No match, no trace.", "They never find out you picked them."],
+  ["No member list.", "There’s no directory and no browsing of who is on it."],
+  ["Nobody sees who you picked.", "The names you type are stored encrypted and shown only to you."],
+  ["Never told who.", "If it isn’t mutual, they only hear that someone picked them, never who."],
 ];
 
 const faqs = [
-  ["How will I know if someone I’m interested in is on it?", `You won’t, and that’s the point. Nobody can see who’s on ${BRAND}, so there’s no way to check. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
+  ["How will I know if someone I’m interested in is on it?", `You won’t be told, and that’s the point. There’s no member list to look through. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
   ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
   ["What is the anonymous note?", `An optional email to your pick, saying only that someone on ${BRAND} connected with them, plus a short hint if you add one. It never says who. You can send one to any person once.`],
   ["What happens if we match?", "You both get a notification right away. For 48 hours you can each choose what to share, like a phone number, Instagram or Snapchat, and it's only shown once you both share. Then the match is removed."],

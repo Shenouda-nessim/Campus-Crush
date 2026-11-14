@@ -3,6 +3,7 @@ import { allow, bump, emailHmac, emailId, ipOf, json, nowMs, requireStudent } fr
 import { linkPending, personalInvite } from "../_crush.js";
 import { nameKey } from "../../nameKey.js";
 import { weekKey } from "../../schedule.js";
+import { TERMS_VERSION } from "../../brand.js";
 
 export const runtime = "nodejs";
 
@@ -16,6 +17,8 @@ export async function POST(req) {
   try { body = await req.json(); } catch { return json({ error: "bad-request" }, 400); }
   const name = String(body?.name || "").trim().replace(/\s+/g, " ");
   if (name.length < 3 || name.length > 80 || name.split(" ").length < 2 || !/^[\p{L}][\p{L}'’.\- ]+$/u.test(name)) return json({ error: "bad-name" }, 400);
+  // Joining needs the box on the signup page: "I am a Lehigh student, I'm 18 or older, and I agree to the Terms and Privacy Policy."
+  if (body?.agree !== true) return json({ error: "must-agree" }, 400);
   if (!(await allow(db, `join_${emailId(ipOf(req))}`, { max: 20, windowMs: 60 * 60 * 1000 }))) return json({ error: "too-many" }, 429);
 
   const userRef = db.collection("users").doc(me.uid);
@@ -35,7 +38,7 @@ export async function POST(req) {
   }
 
   const key = nameKey(name);
-  await userRef.set({ name, email: me.email, createdAt: nowMs(), invitedBy });
+  await userRef.set({ name, email: me.email, createdAt: nowMs(), invitedBy, agreedAt: nowMs(), termsVersion: TERMS_VERSION });   // proof they confirmed 18+ and accepted the Terms
   await db.collection("directory").doc(me.uid).set({ name, nameKey: key });
   await db.collection("emailIndex").doc(emailHmac(me.email)).set({ uid: me.uid });
   await db.collection("meta").doc("stats").set(

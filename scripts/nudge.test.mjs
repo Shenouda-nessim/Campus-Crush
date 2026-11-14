@@ -35,7 +35,7 @@ async function signedIn(handle) {
 }
 async function member(handle, name) {
   const s = await signedIn(handle);
-  const r = await call("join", "POST", s.token, { name }, { "x-forwarded-for": "10.2." + s.uid.slice(0, 6) });
+  const r = await call("join", "POST", s.token, { agree: true, name }, { "x-forwarded-for": "10.2." + s.uid.slice(0, 6) });
   assert.equal(r.status, 200, `join ${handle}: ${JSON.stringify(r.body)}`);
   return s;
 }
@@ -169,7 +169,7 @@ test("outside emails are kept locked for one follow-up, never tied to the sender
   // They join / unsubscribe before the follow-up
   setNow("2027-01-16T17:00:00Z");
   const joined = await signedIn("outsider1");
-  assert.equal((await call("join", "POST", joined.token, { name: "Olly Outside" }, { "x-forwarded-for": "10.9.9.9" })).status, 200);
+  assert.equal((await call("join", "POST", joined.token, { agree: true, name: "Olly Outside" }, { "x-forwarded-for": "10.9.9.9" })).status, 200);
   const q = new URL((await import("../app/api/_server.js")).unsubUrl(out2)).searchParams;
   await call("unsubscribe", "POST", null, { e: q.get("e"), s: q.get("s") });
   assert.equal((await db.collection("outsideEmails").get()).size, 1, "joining and unsubscribing delete the locked address");
@@ -236,4 +236,17 @@ test("a hint can be added to a pick later, only by its owner, and a 'give them a
   setNow("2027-04-20T17:00:00Z");
   assert.ok((await eligible(org, "hint")) <= before);
   assert.equal((await call("crush", "POST", h.token, { action: "hint-set", id, hint: "" })).status, 200);   // clearing works too
+});
+
+test("joining needs the 18+ and Terms box, and the acceptance is recorded", async () => {
+  setNow("2027-05-01T17:00:00Z");
+  const s = await signedIn("agreeless");
+  const hdr = { "x-forwarded-for": "10.7.7.7" };
+  assert.equal((await call("join", "POST", s.token, { name: "Ada Agreeless" }, hdr)).body.error, "must-agree");
+  assert.equal((await call("join", "POST", s.token, { name: "Ada Agreeless", agree: "yes" }, hdr)).body.error, "must-agree");   // only a real true counts
+  assert.equal((await db.collection("users").doc(s.uid).get()).exists, false);
+  assert.equal((await call("join", "POST", s.token, { name: "Ada Agreeless", agree: true }, hdr)).status, 200);
+  const u = (await db.collection("users").doc(s.uid).get()).data();
+  assert.equal(u.termsVersion, "2026-11");
+  assert.ok(u.agreedAt > 0);
 });

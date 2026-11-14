@@ -40,6 +40,7 @@ export default function Welcome() {
       const c = err?.code;
       setError(
         c === "bad-name" ? "Enter your real first and last name."
+        : c === "must-agree" ? "Please confirm the box to continue."
         : c === "too-many" ? "Too many tries. Please wait a bit and try again."
         : "We couldn't create your account. Please try again."
       );

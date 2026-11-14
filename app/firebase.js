@@ -108,7 +108,7 @@ export function useAuth() {
 }
 
 // ---------------- The app (all of this talks to the server) ----------------
-export const joinApp = ({ name, invite }) => api("/api/join", { name, invite });
+export const joinApp = ({ name, invite }) => api("/api/join", { name, invite, agree: true });   // the signup page only calls this once the 18+ and Terms box is ticked
 export const getInvites = () => api("/api/invites", {});
 export const eventStatus = () => api("/api/event", { action: "status" });
 export const eventEnter = () => api("/api/event", { action: "enter", consent: true });
