@@ -72,7 +72,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8096, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
+  process.env.MAIL_FROM = "Sealed <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8096/send";
   setNow(T0);
 });
@@ -89,12 +89,9 @@ test("a name-only pick never reaches another school, before or after that person
   assert.equal((await db.collection("picks").where("from", "==", bo.uid).get()).docs[0].data().toUid, null);
   assert.equal(await alertsFor(ann), 0);
   assert.equal(await matchesAll(), 0, "no match across schools");
-  // The name check ("is this person on the app?") is also per school
-  assert.equal((await call("crush", "POST", ann.token, { action: "check", first: "Bo", last: "Beta" })).body.member, false);
   // A Lehigh Bo Beta joining later DOES pick up Ann's waiting pick (same school), and it matches the moment she is picked back
   const bo2 = await student("bo2@lehigh.edu", "Bo Beta");
   assert.equal((await db.collection("picks").where("from", "==", ann.uid).get()).docs[0].data().toUid, bo2.uid);
-  assert.equal((await call("crush", "POST", ann.token, { action: "check", first: "Bo", last: "Beta" })).body.member, true);
   assert.equal((await pick(bo2, "Ann", "Alpha")).body.matched, true);
   assert.equal(await matchesAll(), 1);
 });
@@ -104,13 +101,13 @@ test("typing someone's email from another school is refused, and no note ever go
   const cy = await student("cy@lehigh.edu", "Cy Gamma");
   await student("dee@stanford.edu", "Dee Delta");
   assert.equal((await pick(cy, "Dee", "Delta", { email: "dee@stanford.edu" })).body.error, "other-school");
-  assert.equal((await pick(cy, "Dee", "Delta", { email: "dee@stanford.edu", note: true })).body.error, "other-school");
+  assert.equal((await pick(cy, "Dee", "Delta", { email: "dee@stanford.edu", phrase: "interesting" })).body.error, "other-school");
   assert.equal((await pick(cy, "Eve", "Epsilon", { email: "eve@gmail.com" })).body.error, "bad-email");
   assert.equal(sent.filter((m) => /stanford/.test(m.to[0])).length, 0);
   assert.equal((await db.collection("picks").where("from", "==", cy.uid).get()).size, 0, "nothing was saved");
   // The rule used by the notes themselves (not only the route)
   const { sendAnonymousNote } = await import("../app/api/_crush.js");
-  assert.equal(await sendAnonymousNote(db, cy.uid, "dee@stanford.edu"), "other-school");
+  assert.equal(await sendAnonymousNote(db, cy.uid, "dee@stanford.edu", "interesting"), "other-school");
   assert.equal(sent.length, 0);
 });
 
@@ -118,11 +115,13 @@ test("student subdomains are the same school, for picking, notes and matching", 
   sent.length = 0;
   const fay = await student("fay@student.mit.edu", "Fay Zeta");
   const gus = await student("gus@mit.edu", "Gus Eta");
-  const r = await pick(fay, "Gus", "Eta", { email: "gus@alum.mit.edu", note: true });     // a third MIT address for Gus: same school, accepted
+  const r = await pick(fay, "Gus", "Eta", { email: "gus@alum.mit.edu", phrase: "interesting" });     // a third MIT address for Gus: same school, accepted
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.note, "ok");
-  assert.equal(sent.filter((m) => m.to[0] === "gus@alum.mit.edu").length, 1);
-  assert.equal((await db.collection("picks").where("from", "==", fay.uid).get()).docs[0].data().toUid, gus.uid, "found by name inside the school");
+  assert.equal(r.body.ok, true);
+  assert.equal(sent.filter((m) => m.to[0] === "gus@alum.mit.edu").length, 0, "Gus is a member, so he is told in the app, not by email");
+  await pick(fay, "Hank", "Nobody", { email: "hank@alum.mit.edu", phrase: "interesting" });   // not a member: a same-school subdomain address gets the email
+  assert.equal(sent.filter((m) => m.to[0] === "hank@alum.mit.edu").length, 1);
+  assert.ok((await db.collection("picks").where("from", "==", fay.uid).get()).docs.map((d) => d.data().toUid).includes(gus.uid), "found by name inside the school");
   assert.equal((await pick(gus, "Fay", "Zeta")).body.matched, true);
   assert.equal(((await db.collection("users").doc(fay.uid).get()).data()).school, "mit.edu");
 });

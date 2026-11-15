@@ -16,7 +16,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8099, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
+  process.env.MAIL_FROM = "Sealed <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8099/send";
 });
 after(() => mock.close());
@@ -52,8 +52,8 @@ test("sends a designed email with a 6-digit code, then signs in once", async () 
   assert.equal(r.status, 200);
   const mail = sent.at(-1);
   assert.deepEqual(mail.to, ["ann@lehigh.edu"]);
-  assert.match(mail.subject, /^[0-9]{6} is your Campus Crush code$/);
-  assert.match(mail.html, /Campus Crush/);
+  assert.match(mail.subject, /^[0-9]{6} is your Sealed code$/);
+  assert.match(mail.html, /Sealed/);
   assert.ok(!mail.html.includes("&hearts;") && !/[♥❤]/.test(mail.html + mail.text), "no heart symbols in the code email");
   assert.ok(mail.text.includes("expires in 10 minutes"));
   const code = lastCode();

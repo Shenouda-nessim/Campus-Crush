@@ -66,7 +66,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8099, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
+  process.env.MAIL_FROM = "Sealed <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8099/send";
   setNow(T0);
 });
@@ -119,7 +119,7 @@ test("saving a pick never reveals whether they're on the app", async () => {
   const b = await member("u2", "Bob Baker");
   const onApp = await pick(a, "Bob", "Baker", { email: "u2@lehigh.edu" });
   const nameOnly = await pick(a, "Bob", "Baker");
-  assert.deepEqual(noId(onApp.body), { ok: true, note: null, matched: false });
+  assert.deepEqual(noId(onApp.body), { ok: true, matched: false });
   assert.deepEqual(noId(nameOnly.body), noId(onApp.body));
   const c = await member("u41", "Cy Newton");
   const notOnApp = await pick(c, "Zed", "Nobody", { email: "nobody-here@lehigh.edu" });   // same reply as for a real member
@@ -127,7 +127,6 @@ test("saving a pick never reveals whether they're on the app", async () => {
   assert.equal((await pick(a, "Ann", "Lee", { email: "u1@lehigh.edu" })).body.error, "not-yourself");
   assert.equal((await pick(a, "Zed", "Nobody", { email: "x@gmail.com" })).body.error, "bad-email");
   assert.equal((await pick(a, "Zed", "", {})).body.error, "bad-name");
-  assert.equal((await pick(a, "Zed", "Nobody", { note: true })).body.error, "note-needs-email");
   assert.equal((await picksOf(a)).length, 1);   // Bob picked twice still counts once
   assert.ok(b);
 });
@@ -185,7 +184,7 @@ test("a pick on someone who joins later finds them silently, and matches the mom
   setNow(T0);
   sent.length = 0;
   const x = await member("u10", "Xavi Waiting");
-  await pick(x, "Newbie", "Joiner", { email: "newbie@lehigh.edu" });
+  await pick(x, "Newbie", "Joiner", { email: "newbie@lehigh.edu", phrase: null });
   assert.equal((await pickDocs(x.uid))[0].toUid, null);                    // nobody to point at yet
 
   const f = await member("u11", "Finn Founder");
@@ -344,54 +343,53 @@ test("anonymous note: one email per person ever, never names the sender, honors 
   const b = await member("u23", "Bob Noter");
   const c = await member("u24", "Cat Noter");
 
-  const r = await pick(a, "Tess", "Target", { email: "target@lehigh.edu", note: true });
-  assert.equal(r.body.note, "ok");
+  const r = await pick(a, "Tess", "Target", { email: "target@lehigh.edu", phrase: "interesting" });
+  assert.equal(r.body.ok, true);
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].to, ["target@lehigh.edu"]);
-  assert.match(sent[0].subject, /Someone on Campus Crush connected with you/);
+  assert.match(sent[0].subject, /Someone at your school sent you a note/);
   assert.ok(!/Ann|Noter|u22/.test(sent[0].html + sent[0].text), "must not hint at the sender");
-  assert.match(sent[0].text, /Unsubscribe: https:\/\/app\.test\/unsubscribe\?e=/);
+  assert.match(sent[0].text, /Never email me again: https:\/\/app\.test\/unsubscribe\?e=/);
   assert.ok(sent[0].headers["List-Unsubscribe"]);
   assert.ok(!sent[0].html.includes("See how it works"), "note should carry no promo button");
   assert.ok(sent[0].text.includes("https://app.test"), "note links to the site");
-  assert.ok(sent[0].html.includes('href="https://app.test"') && sent[0].html.includes("Join Campus Crush</a>"), "note has a Join link");
+  assert.ok(sent[0].html.includes('href="https://app.test"') && sent[0].html.includes("Open your note</a>"), "note has a Join link");
   assert.ok(!sent[0].text.includes("They left you a hint"), "no hint unless the sender wrote one");
 
   // A different person can send the same target their own note: that's a second email.
-  assert.equal((await pick(b, "Tess", "Target", { email: "target@lehigh.edu", note: true })).body.note, "ok");
+  assert.equal((await pick(b, "Tess", "Target", { email: "target@lehigh.edu", phrase: "interesting" })).body.ok, true);
   assert.equal(sent.length, 2);
 
   // Same sender, a different person, same week: limited.
   await call("crush", "POST", a.token, { action: "remove", id: (await picksOf(a))[0].id });
-  assert.equal((await pick(a, "Una", "Other", { email: "una@lehigh.edu", note: true })).body.note, "limit-week");
+  assert.equal((await pick(a, "Una", "Other", { email: "una@lehigh.edu", phrase: "interesting" })).body.ok, true);
   assert.equal(sent.length, 2);
 
   // Unsubscribe link from the email works only with its signature.
-  const link = sent[0].text.match(/Unsubscribe: (\S+)/)[1];
+  const link = sent[0].text.match(/Never email me again: (\S+)/)[1];
   const u = new URL(link);
   assert.equal((await call("unsubscribe", "POST", null, { e: u.searchParams.get("e"), s: "0".repeat(32) })).status, 400);
   assert.equal((await call("unsubscribe", "POST", null, { e: u.searchParams.get("e"), s: u.searchParams.get("s") })).status, 200);
 
   // A suppressed address gets nothing, and the sender sees nothing different.
-  const sup = await pick(c, "Tess", "Target", { email: "target@lehigh.edu", note: true });
-  assert.equal(sup.body.note, "ok");
+  const sup = await pick(c, "Tess", "Target", { email: "target@lehigh.edu", phrase: "interesting" });
+  assert.equal(sup.body.ok, true);
   assert.equal(sent.length, 2);
-  assert.equal((await pick(c, "Kit", "Kat", { email: "x@gmail.com", note: true })).body.error, "bad-email");
+  assert.equal((await pick(c, "Kit", "Kat", { email: "x@gmail.com", phrase: "interesting" })).body.error, "bad-email");
 });
 
-test("anonymous note can carry a short hint, with no links or contact details, safely escaped", async () => {
+test("a pick's hint is plain text with no links or contact details, set on the pick itself, and never appears in the note email", async () => {
   setNow(T0);
   sent.length = 0;
   const a = await member("u42", "Ann Hinter");
-  const bad = ["see me at http://x.co", "email me a@b.c", "text 610 555 0199", "go to foo.com", "x".repeat(141)];
-  for (const h of bad) assert.equal((await pick(a, "Hal", "Target", { email: "hal@lehigh.edu", note: true, hint: h })).body.error, "bad-hint", h);
-  assert.equal(sent.length, 0);
-  const ok = await pick(a, "Hal", "Target", { email: "hal@lehigh.edu", note: true, hint: "We have the same <b>9am</b> class & the same coffee order" });
-  assert.equal(ok.body.note, "ok");
+  const r = await pick(a, "Hal", "Target", { email: "hal@lehigh.edu", phrase: "really funny" });
+  assert.equal(r.body.ok, true);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /They left you a hint:/);
-  assert.match(sent[0].text, /same <b>9am<\/b> class/);
-  assert.ok(sent[0].html.includes("same &lt;b&gt;9am&lt;/b&gt; class &amp; the same"), "hint is escaped in HTML");
+  assert.match(sent[0].text, /thinks you.re really funny/);
+  assert.ok(!sent[0].text.includes("They left you a hint"), "hints are not part of the note");
+  const bad = ["see me at http://x.co", "email me a@b.c", "text 610 555 0199", "go to foo.com", "x".repeat(141)];
+  for (const h of bad) assert.equal((await call("crush", "POST", a.token, { action: "hint-set", id: r.body.id, hint: h })).body.error, "bad-hint", h);
+  assert.equal((await call("crush", "POST", a.token, { action: "hint-set", id: r.body.id, hint: "same 9am class" })).status, 200);
   assert.ok(!/Hinter|u42/.test(sent[0].html + sent[0].text), "must not hint at the sender by name");
 });
 
@@ -453,19 +451,17 @@ test("event: opt-in entry separate from picks, organizers see names, hand-pick, 
   setNow(T0);
 });
 
-test("saving a pick first, then inviting them anonymously afterward, sends one note and uses no extra pick", async () => {
+test("adding the same person again never sends a second note and uses no extra pick", async () => {
   setNow(T0);
   sent.length = 0;
   const a = await member("u46", "Ann Later");
-  const first = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu" });
-  assert.equal(first.body.note, null);
+  const first = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu", phrase: null });
+  assert.equal(first.body.ok, true);
   assert.equal(sent.length, 0);
-  const again = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu", note: true, hint: "same 9am class" });
-  assert.equal(again.body.note, "ok");
+  const again = await pick(a, "Lia", "Target", { email: "lia-target@lehigh.edu", phrase: "interesting" });
   assert.equal(again.body.id, first.body.id);                              // the same pick, not a new one
   assert.equal((await picksOf(a)).length, 1);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /same 9am class/);
+  assert.equal(sent.length, 0);
 });
 
 test("organizer stats: anonymous counters per step, organizers only", async () => {
@@ -489,15 +485,15 @@ test("several people can write the same person, but nobody is flooded and nobody
   for (let i = 0; i < 5; i++) senders.push(await member(`u${50 + i}`, `Sender Number${["One", "Two", "Three", "Four", "Five"][i]}`));
   const to = "popular@lehigh.edu";
   for (const s of senders.slice(0, 4)) {
-    const r = await pick(s, "Pop", "Ular", { email: to, note: true });
-    assert.equal(r.body.note, "ok");                                   // the reply is the same every time
+    const r = await pick(s, "Pop", "Ular", { email: to, phrase: "interesting" });
+    assert.equal(r.body.ok, true);                                   // the reply is the same every time
   }
   assert.equal(sent.filter((m) => m.to[0] === to).length, 3);          // three different people got through, the fourth is held back
   // The same person asking again (a new week) still sends nothing more to that address.
   setNow(after(Date.parse(T0) + 8 * 24 * HOUR));
   const again = senders[0];
   await call("crush", "POST", again.token, { action: "remove", id: (await picksOf(again))[0].id });
-  assert.equal((await pick(again, "Pop", "Ular", { email: to, note: true })).body.note, "ok");
+  assert.equal((await pick(again, "Pop", "Ular", { email: to, phrase: "interesting" })).body.ok, true);
   assert.equal(sent.filter((m) => m.to[0] === to).length, 3);
   setNow(T0);
 });
@@ -575,7 +571,8 @@ test("being picked sends a nameless push, at most one a day, and nothing for peo
   globalThis.__pushLog = [];
   await pick(b, "Dana", "Alerted", { email: "u70@lehigh.edu" });
   assert.equal(globalThis.__pushLog.length, 1);
-  assert.equal(globalThis.__pushLog[0].payload.title, "Someone thought you were interesting");
+  assert.equal(globalThis.__pushLog[0].payload.title, "Sealed");
+  assert.match(globalThis.__pushLog[0].payload.body, /^Someone at your school thinks you.re interesting./);
   assert.ok(!/Eli|Fay|Picker/.test(JSON.stringify(globalThis.__pushLog[0].payload)), "the alert must not name the picker");
   assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 1);
   await pick(c, "Dana", "Alerted", { email: "u70@lehigh.edu" });

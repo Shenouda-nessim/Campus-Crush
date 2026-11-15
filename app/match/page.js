@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shell, Header, card, btn, ghost, field } from "../lib";
+import { Shell, Header, Seal, card, btn, ghost, field } from "../lib";
 import { blockMatch, getMatch, reportMatch, shareContact, unmatchMatch, useAuth } from "../firebase";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -18,7 +18,7 @@ function Countdown({ expiresAt, total }) {
   return (
     <div className="mt-4 rounded-xl bg-rose-950 px-4 py-3 text-white">
       <div className="flex items-center justify-between">
-        <span className="text-xs uppercase tracking-widest text-white/60">Match closes in</span>
+        <span className="text-xs uppercase tracking-widest text-white/60">Closes in</span>
         <span className="pulse-ring rounded-lg bg-white/10 px-3 py-1 font-mono text-lg font-bold tabular-nums">{pad(h)}:{pad(m)}:{pad(s)}</span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/20">
@@ -176,28 +176,27 @@ export default function Match() {
 
   const { match, swap: sw } = data;
   const first = match.partnerName.split(" ")[0];
-  const initials = match.partnerName.split(" ").map((w) => w[0]).join("").slice(0, 2);
-  const total = match.expiresAt - match.createdAt;
+    const total = match.expiresAt - match.createdAt;
 
   return (
     <Shell>
       <Header />
       <Link href="/pick" className="mb-3 inline-block text-sm font-semibold text-stone-500 hover:text-rose-700">&larr; Back to my picks</Link>
       <div className="space-y-4">
-        <div className={card}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-950 text-lg font-bold text-white">{initials}</div>
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-widest text-pink-500">It&apos;s a match</div>
-              <h1 className="text-xl font-bold">{match.partnerName}</h1>
-            </div>
+        <div className={`${card} text-center`}>
+          <div className="relative mx-auto mt-1 h-[112px] w-[150px]" aria-hidden="true">
+            <Seal className="seal-half seal-left text-pink-500" />
+            <Seal className="seal-half seal-right text-pink-500" />
           </div>
+          <p className="label mt-1">It opened</p>
+          <h1 className="mt-1 text-4xl leading-none">{match.partnerName}</h1>
+          <p className="mt-2 text-sm text-stone-600">You both picked each other.</p>
           <Countdown expiresAt={match.expiresAt} total={total} />
-          <p className="mt-3 text-xs text-stone-500">When the time is up, this match is removed from the app. Share your contact details before then.</p>
+          <p className="mt-3 text-xs text-stone-500">One match at a time. When the time is up, this match is removed from the app, along with anything you shared. Share your contact details before then.</p>
         </div>
 
         <section className={card}>
-          <h2 className="font-bold">Connect with {first}</h2>
+          <h2 className="text-2xl">Share with {first}</h2>
           <p className="mb-4 mt-1 text-sm text-stone-500">Choose what to share: a phone number, Instagram, Snapchat, or any mix. {first} sees it only after you both share, and it's deleted when the match ends.</p>
           {sw.status === "none" && <ShareContact first={first} onShare={share} busy={busy} />}
           {sw.status === "waiting" && (
@@ -210,7 +209,7 @@ export default function Match() {
             <div className="pop-in space-y-2">
               <div className="rounded-xl bg-rose-50 p-3 text-sm"><div className="mb-1 text-xs uppercase tracking-widest text-stone-500">You shared</div><ContactList c={sw.mine} /></div>
               <div className="rounded-xl bg-rose-100 p-3 text-sm"><div className="mb-1 text-xs uppercase tracking-widest text-stone-500">{first} shared</div><ContactList c={sw.theirs} links /></div>
-              <p className="pt-2 text-center text-xl font-extrabold text-rose-600">Message them, or meet up.</p>
+              <p className="pt-2 text-center font-serif text-2xl text-rose-950">Message them, or meet up.</p>
             </div>
           )}
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}

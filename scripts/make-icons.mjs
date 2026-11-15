@@ -1,71 +1,41 @@
-// Generates the app icons and the link-preview image (a wine-red heart on cream) into /public.
+// Generates the app icons and the link-preview image (the wax seal on paper) into /public and app/favicon.ico.
 // Run: node scripts/make-icons.mjs
 import fs from "node:fs";
-import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
-const BG = [0xf5, 0xf1, 0xef], FG = [0xbe, 0x12, 0x3c];
+const PAPER = "#f3f1ec", WAX = "#a8142e", INK = "#16141c";
+const WAXPATH = "M50 3c6 0 8 5 13 6s10-2 14 2 1 9 4 14 8 5 9 11-4 9-4 14 3 9-1 14-9 3-13 7-3 10-9 11-9-3-14-3-8 4-14 3-7-7-11-11-10-2-13-7 1-9 0-14-5-8-4-14 8-6 10-11-1-9 3-14 10-2 14-3 7-6 11-6z";
+const sealBody = `
+  <path fill="${WAX}" d="${WAXPATH}"/>
+  <circle cx="50" cy="50" r="33" fill="none" stroke="${PAPER}" stroke-opacity=".28" stroke-width="1.4"/>
+  <path fill="${PAPER}" d="M50 72s-18-11-23-22c-3.5-8 .8-16 8.6-16 4.8 0 8.2 2.6 10 5.8h8.8c1.8-3.2 5.2-5.8 10-5.8 7.8 0 12.1 8 8.6 16-5 11-23 22-23 22z"/>
+  <circle cx="50" cy="49" r="3.6" fill="${WAX}"/>
+  <path fill="${WAX}" d="M47.8 51h4.4l1.7 9h-7.8z"/>`;
 
-function crc32(buf) {
-  let c, crc = 0xffffffff;
-  for (let n = 0; n < buf.length; n++) {
-    c = (crc ^ buf[n]) & 0xff;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    crc = (crc >>> 8) ^ c;
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([len, body, crc]);
-};
+// A square icon: the seal centred on paper (or transparent for the tab icon).
+const square = (size, scale, bg) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  ${bg ? `<rect width="${size}" height="${size}" fill="${PAPER}"/>` : ""}
+  <g transform="translate(${(size - 100 * scale) / 2} ${(size - 100 * scale) / 2}) scale(${scale})">${sealBody}</g></svg>`;
 
-// How much of this pixel is heart (classic heart curve, supersampled 4x4 for smooth edges), with a keyhole cut out
-// of the middle: a small circle on top of a slot that widens toward the bottom.
-function heartCoverage(px, py, w, h, scale) {
-  let hit = 0;
-  for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
-    const x = (((px + (sx + 0.5) / 4) / h) - w / h / 2) * scale;
-    const y = -(((py + (sy + 0.5) / 4) / h) - 0.47) * scale;
-    const inHeart = Math.pow(x * x + y * y - 1, 3) - x * x * Math.pow(y, 3) <= 0;
-    const inKey = x * x + (y - 0.36) * (y - 0.36) <= 0.19 * 0.19 || (y <= 0.36 && y >= -0.36 && Math.abs(x) <= 0.055 + 0.11 * ((0.36 - y) / 0.72));
-    if (inHeart && !inKey) hit++;
-  }
-  return hit / 16;
-}
+const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="${PAPER}"/>
+  <g transform="translate(150 175) scale(2.8)">${sealBody}</g>
+  <text x="520" y="285" font-family="Georgia, 'Times New Roman', serif" font-size="108" fill="${INK}">Sealed</text>
+  <text x="524" y="360" font-family="Georgia, 'Times New Roman', serif" font-size="40" fill="${INK}">It only opens if it’s mutual.</text>
+  <text x="524" y="425" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#6a6672">Secretly pick someone at your school.</text>
+</svg>`;
 
-// rgba: transparent background (for the tab icon). Otherwise a solid cream background.
-function png(w, h, scale, rgba = false) {
-  const bpp = rgba ? 4 : 3;
-  const stride = w * bpp + 1;
-  const raw = Buffer.alloc(stride * h);
-  for (let y = 0; y < h; y++) {
-    raw[y * stride] = 0;
-    for (let x = 0; x < w; x++) {
-      const a = heartCoverage(x, y, w, h, scale);
-      const o = y * stride + 1 + x * bpp;
-      if (rgba) { raw[o] = FG[0]; raw[o + 1] = FG[1]; raw[o + 2] = FG[2]; raw[o + 3] = Math.round(255 * a); }
-      else for (let c = 0; c < 3; c++) raw[o + c] = Math.round(BG[c] * (1 - a) + FG[c] * a);
-    }
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = rgba ? 6 : 2;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
-}
-
-for (const [name, w, h, scale] of [
-  ["icon-192.png", 192, 192, 3.0],
-  ["icon-512.png", 512, 512, 3.0],
-  ["apple-touch-icon.png", 180, 180, 3.0],
-  ["og.png", 1200, 630, 3.4], // link preview
-]) {
-  fs.writeFileSync(new URL(`../public/${name}`, import.meta.url), png(w, h, scale));
+const out = (n) => fileURLToPath(new URL(`../public/${n}`, import.meta.url));
+for (const [name, size, scale] of [["icon-192.png", 192, 1.5], ["icon-512.png", 512, 4], ["apple-touch-icon.png", 180, 1.4]]) {
+  await sharp(Buffer.from(square(size, scale, true))).png().toFile(out(name));
   console.log("wrote", name);
 }
+await sharp(Buffer.from(og)).png().toFile(out("og.png"));
+console.log("wrote og.png");
 
 // The browser tab icon: a PNG wrapped in an .ico file.
-const tab = png(64, 64, 3.0, true);
+const tab = await sharp(Buffer.from(square(64, 0.62, false))).png().toBuffer();
 const head = Buffer.alloc(22);
 head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(1, 4);
 head[6] = 64; head[7] = 64; head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12);

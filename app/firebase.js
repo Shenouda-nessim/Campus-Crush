@@ -2,9 +2,9 @@
 import { useEffect, useState } from "react";
 import { getApps, initializeApp } from "firebase/app";
 import {
-  getAuth, indexedDBLocalPersistence, initializeAuth, browserLocalPersistence, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut,
+  getAuth, indexedDBLocalPersistence, initializeAuth, browserLocalPersistence, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signInWithCustomToken, signOut, connectAuthEmulator,
 } from "firebase/auth";
-import { doc, getDoc, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, doc, getDoc, getFirestore } from "firebase/firestore";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -15,6 +15,9 @@ const config = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+// Only for trying the app on your own computer against the local test database (see scripts/dev-preview.mjs).
+const EMULATORS = process.env.NEXT_PUBLIC_USE_EMULATORS === "1";
+
 // Initialized lazily so nothing runs during server rendering.
 const app = () => getApps()[0] || initializeApp(config);
 // Stay signed in as long as the browser allows: IndexedDB first, with localStorage as the backup, and ask the browser
@@ -24,11 +27,19 @@ export const auth = () => {
   if (!authInstance) {
     try { authInstance = initializeAuth(app(), { persistence: [indexedDBLocalPersistence, browserLocalPersistence] }); }
     catch { authInstance = getAuth(app()); }
+    if (EMULATORS) { try { connectAuthEmulator(authInstance, "http://127.0.0.1:9099", { disableWarnings: true }); } catch {} }
     try { navigator.storage?.persist?.(); } catch {}
   }
   return authInstance;
 };
-const db = () => getFirestore(app());
+let dbInstance;
+const db = () => {
+  if (!dbInstance) {
+    dbInstance = getFirestore(app());
+    if (EMULATORS) { try { connectFirestoreEmulator(dbInstance, "127.0.0.1", 8080); } catch {} }
+  }
+  return dbInstance;
+};
 
 export { isCollegeEmail } from "./schools";   // any college (.edu) email; which school is decided in schools.js
 
@@ -118,7 +129,6 @@ export const eventAdminChoose = (id, chosen = true) => api("/api/event", { actio
 export const listPicks = () => api("/api/crush", { action: "list" });
 export const listAlerts = () => api("/api/crush", { action: "alerts" });
 export const clearAlerts = () => api("/api/crush", { action: "alerts-clear" });
-export const checkMember = (first, last) => api("/api/crush", { action: "check", first, last });
 export const getHints = () => api("/api/crush", { action: "hints" });
 export const requestHint = (id, question) => api("/api/crush", { action: "hint-request", id, question });
 export const sendHint = (id, data) => api("/api/crush", { action: "hint-send", id, ...data });
@@ -130,6 +140,8 @@ export const blockAsker = (id) => api("/api/crush", { action: "hint-block-asker"
 export const addPick = (data) => api("/api/crush", { action: "add", ...data });
 export const removePick = (id) => api("/api/crush", { action: "remove", id });
 export const setPickHint = (id, hint) => api("/api/crush", { action: "hint-set", id, hint });
+export const getPrefs = () => api("/api/crush", { action: "prefs" });
+export const setPrefs = (hideLooks) => api("/api/crush", { action: "prefs-set", hideLooks });
 export const labelPick = (id, name) => api("/api/crush", { action: "label", id, name });
 export const resumePick = (id) => api("/api/crush", { action: "resume", id });
 export const getMatch = () => api("/api/match", {});

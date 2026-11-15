@@ -51,7 +51,7 @@ export default function Verify() {
           {step === "working" && <p className="animate-pulse text-rose-700">Signing you in…</p>}
           {step === "email" && (
             <form onSubmit={(e) => { e.preventDefault(); finish(email); }} className="space-y-3 text-left">
-              <h2 className="text-lg font-bold">Confirm your email</h2>
+              <h2 className="text-2xl">Confirm your email</h2>
               <p className="text-sm text-stone-600">Enter the college email you used to sign in.</p>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@school.edu" className={field} />
               {error && <p className="text-sm text-red-600">{error}</p>}
@@ -60,7 +60,7 @@ export default function Verify() {
           )}
           {step === "invalid" && (
             <>
-              <h2 className="text-lg font-bold">Link problem</h2>
+              <h2 className="text-2xl">Link problem</h2>
               <p className="text-sm text-stone-600">{error || "This sign-in link isn't valid. Request a new one."}</p>
               <Link href="/" className={`${btn} inline-block`}>Back to sign in</Link>
             </>

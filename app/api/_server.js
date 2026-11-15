@@ -179,19 +179,21 @@ export const mailConfigured = () => {
 };
 
 // ---------- The emails ----------
+// A small wax seal (inline SVG as a data image; clients that block it just show the name).
+const sealImg = () => `<img src="${appUrl()}/icon-192.png" width="44" height="44" alt="" style="display:inline-block;border:0;">`;
 function frame({ preheader, label, title, body, extra = "", footer }) {
   return `<!doctype html>
 <html lang="en">
-<body style="margin:0;padding:0;background:#f5f1ef;">
+<body style="margin:0;padding:0;background:#f3f1ec;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${preheader}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f1ef;padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f1ec;padding:32px 16px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;">
-        <tr><td align="center" style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;color:#1c1917;">
-          ${BRAND.toUpperCase()}
+        <tr><td align="center" style="padding-bottom:20px;font-family:Arial,Helvetica,sans-serif;font-size:20px;font-weight:700;letter-spacing:3px;color:#16141c;">
+          ${sealImg()}<br>${BRAND.toUpperCase()}
         </td></tr>
-        <tr><td style="background:#ffffff;border:1px solid #e7e0dd;border-radius:16px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
-          <p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#be123c;font-weight:700;">${label}</p>
+        <tr><td style="background:#fffefb;border:1px solid #d8d4cb;border-radius:2px;padding:32px 28px;font-family:Arial,Helvetica,sans-serif;color:#1c1917;">
+          <p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#a8142e;font-weight:700;">${label}</p>
           <p style="margin:0 0 20px;font-size:20px;line-height:28px;font-weight:700;color:#1c1917;">${title}</p>
           <p style="margin:0;font-size:16px;line-height:24px;color:#44403c;">${body}</p>
           ${extra}
@@ -205,7 +207,7 @@ function frame({ preheader, label, title, body, extra = "", footer }) {
 }
 
 const button = (url, label) =>
-  `<p style="margin:24px 0 0;"><a href="${url}" style="display:inline-block;background:#be123c;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 22px;border-radius:10px;">${label}</a></p>`;
+  `<p style="margin:24px 0 0;"><a href="${url}" style="display:inline-block;background:#a8142e;color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:12px 22px;border-radius:10px;">${label}</a></p>`;
 
 export function codeEmail(code) {
   const text = [
@@ -233,32 +235,27 @@ export function codeEmail(code) {
 // The anonymous note. It never names or hints at who sent it.
 const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function noteEmail(unsub, hint = "") {
+export function noteEmail(unsub, phrase = "interesting") {
   const site = appUrl();
+  const sentence = `Someone at your school thinks you’re ${phrase}.`;
   const text = [
-    `Someone on ${BRAND} connected with you.`,
+    sentence,
     "",
-    ...(hint ? ["They left you a hint:", `"${hint}"`, ""] : []),
-    "We can't tell you who, and nobody ever will unless you both pick each other.",
-    `${BRAND} is a private app for college students. Nothing is shared unless you both pick each other.`,
+    `${BRAND} is a private app for college students. You pick people in secret, and a pick only opens if it's mutual. Nobody is ever told who picked them.`,
     "",
-    "Once you join, you can ask for a hint about who it was.",
-    `Curious? ${site}`,
+    `Open your note: ${site}`,
     "",
-    `Don't want emails like this? Unsubscribe: ${unsub}`,
+    `Never email me again: ${unsub}`,
   ].join("\n");
-  const hintBlock = hint
-    ? `<p style="margin:20px 0 0;background:#f5f1ef;border-radius:12px;padding:16px 18px;font-size:16px;line-height:24px;color:#1c1917;"><span style="display:block;margin-bottom:4px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#78716c;font-weight:700;">Their hint</span>&ldquo;${escapeHtml(hint)}&rdquo;</p>`
-    : "";
   const html = frame({
-    preheader: hint ? "They left you a hint. They'll stay anonymous." : "A student at your school wanted you to know. They'll stay anonymous.",
-    label: "A quiet hello",
-    title: `Someone on ${BRAND} connected with you`,
-    body: `We can&rsquo;t tell you who, and nobody ever will unless you both pick each other. ${BRAND} is a private app for college students. Once you join, you can ask for a hint about who it was.`,
-    extra: `${hintBlock}<p style="margin:20px 0 0;font-size:16px;line-height:24px;"><a href="${site}" style="color:#be123c;font-weight:700;">Join ${BRAND}</a></p>`,
-    footer: `<a href="${unsub}" style="color:#a8a29e;">Unsubscribe</a> from emails like this. Something not right? Write to campuscrushhhh@gmail.com.`,
+    preheader: "It never says who. Open your note to see more.",
+    label: "A note for you",
+    title: escapeHtml(sentence),
+    body: `${BRAND} is a private app for college students. You pick people in secret, and a pick only opens if it&rsquo;s mutual. Nobody is ever told who picked them.`,
+    extra: button(site, "Open your note"),
+    footer: `<a href="${unsub}" style="color:#6a6672;">Never email me again</a>. Something not right? Write to campuscrushhhh@gmail.com.`,
   });
-  return { subject: `Someone on ${BRAND} connected with you`, html, text };
+  return { subject: "Someone at your school sent you a note", html, text };
 }
 
 export function eventChosenEmail(unsub) {

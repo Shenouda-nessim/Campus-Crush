@@ -55,7 +55,7 @@ export default function Welcome() {
       <div className="flex min-h-[80vh] flex-col justify-center">
         <div className="mb-6 text-center text-xl"><Logo /></div>
         <form onSubmit={submit} className={`${card} space-y-3`}>
-          <h1 className="text-lg font-bold">Welcome. One last step.</h1>
+          <h1 className="text-2xl">Welcome. One last step.</h1>
           <p className="text-sm text-stone-600">Use your real name. It&apos;s how the person you pick can find you, and it can&apos;t be changed later.</p>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="First and last name" autoComplete="name" className={field} />
           <label className="flex items-start gap-2 text-xs text-stone-600">

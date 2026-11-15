@@ -8,8 +8,8 @@ export default function manifest() {
     description: "Pick people in secret. It only matches if they picked you too.",
     start_url: "/pick",
     display: "standalone",
-    background_color: "#f5f1ef",
-    theme_color: "#be123c",
+    background_color: "#f3f1ec",
+    theme_color: "#a8142e",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

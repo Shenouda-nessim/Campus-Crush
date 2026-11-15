@@ -20,17 +20,17 @@ function Inner() {
     <div className={`${card} space-y-3 text-center`}>
       {!e || !s || state === "bad" ? (
         <>
-          <h1 className="text-lg font-bold">This link isn&apos;t valid</h1>
+          <h1 className="text-2xl">This link isn&apos;t valid</h1>
           <p className="text-sm text-stone-600">Open the unsubscribe link from the email again, or just reply to it and we&apos;ll take care of it.</p>
         </>
       ) : state === "done" ? (
         <>
-          <h1 className="text-lg font-bold">You&apos;re unsubscribed</h1>
+          <h1 className="text-2xl">You&apos;re unsubscribed</h1>
           <p className="text-sm text-stone-600">We won&apos;t send you notes or match alerts from {BRAND} anymore.</p>
         </>
       ) : (
         <>
-          <h1 className="text-lg font-bold">Unsubscribe from {BRAND} emails?</h1>
+          <h1 className="text-2xl">Unsubscribe from {BRAND} emails?</h1>
           <p className="text-sm text-stone-600">You won&apos;t get anonymous notes or match alerts. Sign-in codes still work if you ever join.</p>
           <button onClick={go} disabled={state === "busy"} className={`${btn} w-full`}>{state === "busy" ? "Working…" : "Unsubscribe"}</button>
         </>

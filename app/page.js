@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shell, Logo, card, btn, field } from "./lib";
-import { BRAND } from "./brand";
+import { Shell, Logo, Seal, card, btn, field } from "./lib";
+import { BRAND, OLD_BRAND, TAGLINE } from "./brand";
 import { EVENT, eventOpen } from "./event/config";
 import {
   USE_CODES, hasProfile, isCollegeEmail, requestCode, savePending, sendLink, submitCode, useAuth,
@@ -12,7 +12,7 @@ import {
 const scenes = [
   ["You’ve been talking more and more lately.", "Add their name. That’s it. If they start feeling it too, they’ll add yours."],
   ["You’d never say it out loud.", "Add them anyway. Nobody knows unless it’s mutual."],
-  ["You want them to know someone’s interested.", "Send an anonymous note with a hint, and let them figure out who."],
+  ["You want them to know someone’s interested.", "Let them hear it anonymously: “Someone at your school thinks you’re really funny.” They’ll never know it’s you."],
 ];
 
 const privacy = [
@@ -22,9 +22,9 @@ const privacy = [
 ];
 
 const faqs = [
-  ["How will I know if someone I’m interested in is on it?", `You won’t be told, and that’s the point. There’s no member list to look through. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
-  ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved every week until you change it, and nothing is sent to them unless you choose to send an anonymous note."],
-  ["What is the anonymous note?", `An optional email to your pick, saying only that someone on ${BRAND} connected with them, plus a short hint if you add one. It never says who. You can send one to any person once.`],
+  ["How will I know if someone I’m interested in is on it?", `You won’t be told, and that’s the point. There’s no member list to look through, and nothing on screen changes depending on whether they’ve joined. If they’ve picked you too, you both find out the moment it happens. If they join later and pick you back, you match then.`],
+  ["What if they haven’t joined yet?", "Pick them anyway. Your pick stays saved until you change it. If you add their school email, we’ll send them an anonymous note by email. If you don’t, nothing is sent."],
+  ["What is the anonymous note?", `A short message made from a set phrase you choose, like “Someone at your school thinks you’re really funny.” If they’re on ${BRAND}, they get it as an alert in the app. If they’re not, and you gave their school email, they get it by email. It never says who. You can turn it off for any pick with “Don’t notify them”, and people can switch off appearance phrases in their settings.`],
   ["What happens if we match?", "You both get a notification right away. For 48 hours you can each choose what to share, like a phone number, Instagram or Snapchat, and it's only shown once you both share. Then the match is removed."],
   ["Who can join?", `College students who are 18 or older, verified with a school (.edu) email. Each school is its own private group, so you only ever see and match with people at your own school. ${BRAND} is not affiliated with any college or university. It’s free.`],
 ];
@@ -129,7 +129,7 @@ export default function Home() {
     <div id="join" className="scroll-mt-24">
       {mode === "code" ? (
         <form onSubmit={verify} className={`${card} space-y-3`}>
-          <h2 className="text-lg font-bold">Enter your code</h2>
+          <h2 className="text-2xl">Enter your code</h2>
           <p className="text-sm text-stone-600">We emailed a 6-digit code to <b>{email.trim().toLowerCase()}</b>. Paste it here to confirm it&apos;s your school email.</p>
           <input
             value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -146,14 +146,14 @@ export default function Home() {
         </form>
       ) : mode === "sent" ? (
         <div className={`${card} space-y-3 text-center`}>
-          <h2 className="text-lg font-bold">Check your email</h2>
+          <h2 className="text-2xl">Check your email</h2>
           <p className="text-sm text-stone-600">We sent a sign-in link to <b>{email.trim().toLowerCase()}</b>. Open it on this device to confirm it&apos;s your school email.</p>
           <p className="text-xs text-stone-500">Can&apos;t find it? Check your spam or junk folder, or wait a minute.</p>
           <button onClick={() => setMode("email")} className="text-sm text-stone-500 underline">Use a different email</button>
         </div>
       ) : (
-        <form onSubmit={submit} className={`${card} space-y-3 shadow-lg shadow-rose-200/60`}>
-          <h2 className="text-lg font-bold">Get started</h2>
+        <form onSubmit={submit} className={`${card} space-y-3 `}>
+          <h2 className="text-2xl">Get started</h2>
           {fromEvent && eventOpen() && <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-900">Sign up below, then tap <b>Enter</b> on your home screen to be in the running for a date with {EVENT.person}.</p>}
           <p className="text-sm text-stone-600">Enter your college email. New or returning, it’s the same step. We’ll email you a {USE_CODES ? "6-digit code" : "sign-in link"}.</p>
           <input id="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@school.edu" autoComplete="email" className={field} />
@@ -176,23 +176,27 @@ export default function Home() {
 
       <section className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
         <div className="text-center lg:text-left">
-          <h1 className="text-3xl font-extrabold leading-tight text-rose-950 sm:text-4xl lg:text-5xl">Find out if someone at your school is into you too.</h1>
+          <div className="relative mx-auto mb-8 grid h-40 max-w-xs place-items-center border border-rose-200 bg-white shadow-[0_14px_26px_-18px_rgba(22,20,28,0.5)] lg:mx-0" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full"><polyline points="0,0 50,58 100,0" fill="none" stroke="#d8d4cb" strokeWidth="1" vectorEffect="non-scaling-stroke" /></svg>
+            <Seal className="relative h-20 w-20 text-pink-500 drop-shadow-lg" />
+          </div>
+          <h1 className="text-4xl leading-[1.05] text-rose-950 sm:text-5xl lg:text-6xl">{TAGLINE}</h1>
           <p className="mt-4 text-lg text-stone-600 lg:text-xl">
-            Secretly pick someone. If they pick you back, you both find out instantly. If not, <b className="text-rose-950">nobody ever knows</b>.
+            Secretly pick someone at your school. If they pick you back, you both find out. If not, <b className="text-rose-950">nobody ever knows</b>.
           </p>
           <p className="mt-3 text-base text-stone-500 lg:text-lg">
-            Not on {BRAND} yet? <b className="font-semibold text-rose-700">Send them an anonymous note.</b>
+            Let them know someone’s interested, <b className="font-semibold text-rose-950">without saying who</b>.
           </p>
         </div>
         <div className="mx-auto w-full max-w-md lg:max-w-none lg:justify-self-end lg:pl-8">{joinBox}</div>
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">
-        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Sound familiar?</h2>
+        <h2 className="text-3xl text-rose-950 md:text-4xl">Sound familiar?</h2>
         <div className="mt-6 divide-y divide-rose-200 border-y border-rose-200">
           {scenes.map(([line, d]) => (
             <div key={line} className="py-6">
-              <p className="text-xl font-bold text-rose-950 md:text-2xl">{line}</p>
+              <p className="font-serif text-2xl text-rose-950 md:text-3xl">{line}</p>
               <p className="mt-2 text-lg text-stone-600">{d}</p>
             </div>
           ))}
@@ -200,18 +204,14 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">
-        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Let them know someone’s interested</h2>
-        <p className="mt-3 text-stone-600">Not sure they’re on {BRAND}? Add their school email when you pick them, and we’ll send them a short anonymous note. They’ll never know it’s you.</p>
-        <div className="mt-5 rounded-2xl border border-rose-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-widest text-rose-600">What they receive</p>
-          <p className="mt-2 font-semibold text-rose-950">Someone on {BRAND} connected with you</p>
-          <p className="mt-1 text-sm text-stone-600">We can’t tell you who, and nobody ever will unless you both pick each other.</p>
-          <p className="mt-3 rounded-lg bg-rose-50 p-3 text-rose-950">
-            <span className="block text-[11px] font-bold uppercase tracking-widest text-stone-500">Their hint (optional)</span>
-            “We have the same 9am class”
-          </p>
+        <h2 className="text-3xl text-rose-950 md:text-4xl">Let them know someone’s interested</h2>
+        <p className="mt-3 text-stone-600">When you pick someone, choose how they hear about it: “interesting”, “really funny”, “so kind” and a few more. We reach them either way: in the app if they’re on {BRAND}, by email if they’re not and you added their school email. They’ll never know it’s you.</p>
+        <div className="mt-5 border border-rose-200 bg-white p-5">
+          <p className="label">What they receive</p>
+          <p className="mt-3 font-serif text-3xl leading-tight text-rose-950">Someone at your school thinks you’re really funny.</p>
+          <p className="mt-2 text-sm text-stone-600">We can’t tell you who, and nobody ever will unless you both pick each other.</p>
         </div>
-        <p className="mt-3 text-sm text-stone-500">You can add a short hint if you like. Every note has an unsubscribe link, and it never says who sent it.</p>
+        <p className="mt-3 text-sm text-stone-500">Set phrases only, so a note is always kind. Every email has a one-click “never email me again”, and it never says who sent it.</p>
       </section>
 
       <div className="mt-12 text-center">
@@ -219,7 +219,7 @@ export default function Home() {
       </div>
 
       <section className="mx-auto mt-20 max-w-3xl">
-        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Private by design</h2>
+        <h2 className="text-3xl text-rose-950 md:text-4xl">Private by design</h2>
         <ul className="mt-6 space-y-3">
           {privacy.map(([t, d]) => (
             <li key={t} className="flex gap-3">
@@ -231,7 +231,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-20 max-w-3xl">
-        <h2 className="text-2xl font-extrabold text-rose-950 md:text-3xl">Questions</h2>
+        <h2 className="text-3xl text-rose-950 md:text-4xl">Questions</h2>
         <div className="mt-4 divide-y divide-rose-200 border-y border-rose-200">
           {faqs.map(([q, a]) => (
             <details key={q} className="group py-4">
@@ -245,7 +245,7 @@ export default function Home() {
       <footer className="mt-20 border-t border-rose-200 pt-6 pb-6 text-center text-xs text-stone-500">
         <p><Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
         <p className="mt-2">Contact: <a href="mailto:campuscrushhhh@gmail.com" className="underline">campuscrushhhh@gmail.com</a></p>
-        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is not affiliated with any college or university.</p>
+        <p className="mt-2 text-[11px] text-stone-400">{BRAND} (formerly {OLD_BRAND}) is not affiliated with any college or university.</p>
       </footer>
     </Shell>
   );

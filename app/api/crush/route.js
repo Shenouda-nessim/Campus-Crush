@@ -1,7 +1,8 @@
 import { allow, isCollegeEmail, json, requireStudent } from "../_server.js";
 import { sameSchool } from "../../schools.js";
-import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, listAlerts, listPicks, nameIsMember, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint, setPickHint } from "../_crush.js";
+import { addPick, blockAsker, blockHinter, clearAlerts, cleanHint, cleanQuestion, declineHint, hideHint, hintInbox, labelPick, getPrefs, listAlerts, listPicks, removePick, reportHint, requestHint, resumePick, sendAnonymousNote, sendHint, setPickHint, setPrefs } from "../_crush.js";
 import { isFullName, nameKey } from "../../nameKey.js";
+import { DEFAULT_PHRASE, cleanPhrase } from "../../phrases.js";
 
 export const runtime = "nodejs";
 
@@ -24,12 +25,8 @@ export async function POST(req) {
   if (body?.action === "alerts") return json(await listAlerts(db, me.uid));
   if (body?.action === "alerts-clear") { await clearAlerts(db, me.uid); return json({ ok: true }); }
 
-  if (body?.action === "check") {
-    const first = String(body.first || "").trim();
-    const last = String(body.last || "").trim();
-    if (!NAME_PART.test(first) || !NAME_PART.test(last) || !isFullName(nameKey(`${first} ${last}`))) return json({ member: false });
-    return json({ member: await nameIsMember(db, me.uid, `${first} ${last}`) });
-  }
+  if (body?.action === "prefs") return json(await getPrefs(db, me.uid));
+  if (body?.action === "prefs-set") { await setPrefs(db, me.uid, { hideLooks: body.hideLooks === true }); return json({ ok: true }); }
 
   if (body?.action === "hints") return json(await hintInbox(db, me.uid));
   if (body?.action === "hint-request") {
@@ -83,14 +80,16 @@ export async function POST(req) {
   if (email && !isCollegeEmail(email)) return json({ error: "bad-email" }, 400);
   if (email && !sameSchool(email, me.email)) return json({ error: "other-school" }, 400);   // people can only add someone at their own school
   if (email && email === me.email) return json({ error: "not-yourself" }, 400);
-  if (body?.note && !email) return json({ error: "note-needs-email" }, 400);
-  const hint = cleanHint(body?.hint);
-  if (hint === null) return json({ error: "bad-hint" }, 400);
+  // phrase: a set phrase (the note), or null / missing to save the pick without telling anyone.
+  // (left out entirely = the default phrase, so an older open copy of the app keeps working; null means no note)
+  const phrase = body?.phrase === undefined ? DEFAULT_PHRASE : cleanPhrase(body.phrase);
+  if (body?.phrase && !phrase) return json({ error: "bad-phrase" }, 400);
   if (!(await allow(db, `crush_${me.uid}`, { max: 30, windowMs: DAY }))) return json({ error: "too-many" }, 429);
 
-  const r = await addPick(db, me.uid, { name, email: email || null, hint });
+  const r = await addPick(db, me.uid, { name, email: email || null, phrase });
   if (r.error) return json({ error: r.error }, 400);
-  let note = null;
-  if (body?.note) note = await sendAnonymousNote(db, me.uid, email, hint);
-  return json({ ok: true, note, id: r.id, matched: r.matched });
+  // A member gets the note as an in-app alert (done inside addPick). Someone who is not a member gets it by email, but only if
+  // you gave an email. Nothing about which one happened is ever returned, so the answer is the same every time.
+  if (phrase && email && !r.member && !r.duplicate) { try { await sendAnonymousNote(db, me.uid, email, phrase); } catch {} }
+  return json({ ok: true, id: r.id, matched: r.matched });
 }

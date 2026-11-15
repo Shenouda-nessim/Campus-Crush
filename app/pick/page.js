@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Shell, Header, card, btn, field } from "../lib";
+import { Shell, Header, Seal, card, btn, field } from "../lib";
 import { EventBanner } from "../event/EventBanner";
 import { BRAND } from "../brand";
 import { disablePush, enablePush, pushState } from "../push";
 import { HINT_QUESTIONS } from "../hintQuestions";
-import { addPick, blockAsker, blockHinter, checkMember, declineHint, getHints, getInvites, getMatch, hideHint, isCollegeEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, setPickHint, unblockUser, useAuth } from "../firebase";
+import { DEFAULT_PHRASE, PHRASES, phraseSentence } from "../phrases";
+import { addPick, blockAsker, blockHinter, declineHint, getHints, getInvites, getMatch, hideHint, isCollegeEmail, labelPick, listBlocks, listPicks, removePick, reportHint, requestHint, resumePick, sendHint, setPickHint, unblockUser, useAuth } from "../firebase";
 
 const LABELS = "cc_labels";
 const ASKED = "cc_push_asked";
@@ -115,161 +116,219 @@ function Blocked({ show }) {
   );
 }
 
-// The name shows on every device. Picks saved before names were kept have none, so you can add one.
-function PickRow({ pick, label, onRemove, onResume, onName, onHint, matched, busy }) {
-  const [naming, setNaming] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [hinting, setHinting] = useState(false);
-  const [hintDraft, setHintDraft] = useState("");
-  const saveHint = (e) => { e.preventDefault(); onHint(pick.id, hintDraft.trim()); setHinting(false); };
-  const save = (e) => { e.preventDefault(); if (draft.trim()) onName(pick.id, draft.trim()); setNaming(false); };
+const SEAL_KEY = "#fffefb";
+const rowTag = (p, matched) => (p.paused ? (matched ? "On hold while you're matched." : "On hold since your match.") : p.phrase ? `Note sent · ${p.phrase}` : "Sealed");
+
+// One pick on the home screen: seal, name, and what was sent. Tap it for the details.
+function PickRow({ pick, label, matched, onOpen }) {
   return (
-    <li className="flex items-center gap-3 py-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 font-bold text-rose-700">
-        {(label || "?").trim()[0]?.toUpperCase()}
-      </span>
-      <div className="min-w-0 flex-1">
-        {naming ? (
-          <form onSubmit={save} className="flex items-center gap-2">
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="Their name" className="w-full rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
-            <button className="shrink-0 text-xs font-semibold text-rose-700 underline">Save</button>
-          </form>
-        ) : (
-          <p className="truncate font-semibold text-rose-950">{label || "Saved pick"}{!label && <button onClick={() => { setDraft(""); setNaming(true); }} className="ml-2 text-xs font-normal text-stone-500 underline">Add name</button>}</p>
-        )}
-        <p className="text-xs text-stone-500">{pick.paused ? (matched ? "On hold while you're matched." : "On hold since your match.") : "Saved. If they pick you too, you'll both know right away."}</p>
-        {hinting ? (
-          <form onSubmit={saveHint} className="mt-1 space-y-1">
-            <textarea autoFocus value={hintDraft} onChange={(e) => setHintDraft(e.target.value.slice(0, 140))} rows={2} maxLength={140} placeholder="A hint, like “we have the same 9am class”" className="w-full resize-none rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-pink-400" />
-            <div className="flex items-center gap-3 text-xs">
-              <button className="font-semibold text-rose-700 underline">Save hint</button>
-              <button type="button" onClick={() => setHinting(false)} className="text-stone-500 underline">Cancel</button>
-              <span className="text-stone-400">{hintDraft.length}/140. No links or contact info. They never learn who you are.</span>
-            </div>
-          </form>
-        ) : (
-          <p className="text-xs text-stone-500">
-            {pick.hint ? <>Your hint: &ldquo;{pick.hint}&rdquo; </> : null}
-            <button onClick={() => { setHintDraft(pick.hint || ""); setHinting(true); }} className="font-semibold text-rose-700 underline">{pick.hint ? "Change" : "Add a hint"}</button>
-          </p>
-        )}
-      </div>
-      {pick.paused && !matched && <button onClick={() => onResume(pick.id)} disabled={busy} className="shrink-0 rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50">Add back</button>}
-      <button onClick={() => onRemove(pick.id)} disabled={busy} className="shrink-0 text-xs font-semibold text-stone-500 underline hover:text-rose-700">Remove</button>
+    <li>
+      <button onClick={() => onOpen(pick.id)} className="flex w-full items-center gap-3 py-3.5 text-left">
+        <Seal className={`h-7 w-7 shrink-0 ${pick.paused ? "text-rose-400" : "text-pink-500"}`} keyColor={SEAL_KEY} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold text-rose-950">{label || "Saved pick"}</span>
+          <span className={`block text-xs ${pick.phrase && !pick.paused ? "font-semibold text-pink-500" : "text-stone-500"}`}>{rowTag(pick, matched)}</span>
+        </span>
+        <span className="text-lg text-stone-400" aria-hidden="true">›</span>
+      </button>
     </li>
   );
 }
 
-function AddForm({ full, matched, onAdded }) {
+// The detail screen for one pick: what was sent, the hint, and Remove. The hint lives here, not in the add flow.
+function PickDetail({ pick, label, matched, busy, onBack, onRemove, onResume, onName, onHint }) {
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const [hint, setHint] = useState(pick.hint || "");
+  useEffect(() => { setHint(pick.hint || ""); }, [pick.hint]);
+  const saveName = (e) => { e.preventDefault(); if (name.trim()) onName(pick.id, name.trim()); setNaming(false); };
+  const saveHint = (e) => { e.preventDefault(); onHint(pick.id, hint.trim()); };
+  return (
+    <div className="space-y-5">
+      <button onClick={onBack} className="text-sm font-semibold text-stone-500 hover:text-rose-950">‹ Your picks</button>
+      <section className={card}>
+        <div className="flex items-center gap-4">
+          <Seal className={`h-12 w-12 shrink-0 ${pick.paused ? "text-rose-400" : "text-pink-500"}`} keyColor={SEAL_KEY} />
+          <div className="min-w-0">
+            {naming ? (
+              <form onSubmit={saveName} className="flex items-center gap-2">
+                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Their name" aria-label="Their name" className="w-full rounded-lg border border-rose-200 px-2 py-1 text-sm outline-none focus:border-rose-950" />
+                <button className="shrink-0 text-xs font-semibold text-rose-700 underline">Save</button>
+              </form>
+            ) : (
+              <h1 className="truncate text-2xl">{label || "Saved pick"}{!label && <button onClick={() => { setName(""); setNaming(true); }} className="ml-2 font-sans text-xs text-stone-500 underline">Add name</button>}</h1>
+            )}
+            <p className="text-sm text-stone-500">{pick.paused ? rowTag(pick, matched) : "Sealed. If they pick you too, you'll both know right away."}</p>
+          </div>
+        </div>
+
+        <p className="label mt-6">Phrase sent</p>
+        <p className="mt-1 text-rose-950">{pick.phrase ? phraseSentence(pick.phrase) : "No note was sent."}</p>
+
+        <form onSubmit={saveHint} className="mt-6">
+          <label htmlFor="pick-hint" className="label">Hint</label>
+          <textarea
+            id="pick-hint" value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+            placeholder="Add a hint, like “we have the same 9am class”" className={`${field} mt-1 resize-none text-sm`}
+          />
+          <p className="mt-1 text-xs text-stone-500">{hint.length}/140. If they&apos;re on {BRAND}, they&apos;ll see it. No links or contact info. They never learn who you are.</p>
+          <button disabled={busy || hint.trim() === (pick.hint || "")} className={`${btn} mt-3 w-full`}>{pick.hint ? "Save hint" : "Add a hint"}</button>
+        </form>
+      </section>
+      <div className="flex items-center justify-center gap-6 text-sm font-semibold">
+        {pick.paused && !matched && <button onClick={() => onResume(pick.id)} disabled={busy} className="text-rose-950 underline">Add back</button>}
+        <button onClick={() => onRemove(pick.id)} disabled={busy} className="text-pink-500 underline">Remove</button>
+      </div>
+    </div>
+  );
+}
+
+const ADD_ERRORS = {
+  "not-yourself": "That's your own email.",
+  "bad-name": "Enter their real first and last name.",
+  "bad-email": "Use their school email, or leave it blank.",
+  "other-school": "You can only add people at your own school.",
+  "bad-hint": "Hints can't include links, emails or phone numbers, and must be 140 characters or less.",
+  matched: "You're matched right now. You can add picks when the match ends.",
+  full: "You already have 5 picks. Remove one first.",
+  "limit-week": "You've added 7 people this week. Try again in a few days.",
+  "too-many": "That's a lot of changes today. Try again tomorrow.",
+};
+
+// "+ Add someone": a bottom sheet with two small steps, so each screen asks for one thing. Every outcome ends on the same
+// confirmation, and nothing here ever says whether the person is on the app.
+function AddSheet({ onClose, onAdded }) {
+  const [step, setStep] = useState(1);
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
+  const [phrase, setPhrase] = useState(DEFAULT_PHRASE);
+  const [notify, setNotify] = useState(true);
   const [email, setEmail] = useState("");
-  const [note, setNote] = useState(false);
-  const [hint, setHint] = useState("");
+  const [tip, setTip] = useState(false);
+  const [showEmail, setShowEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const validEmail = isCollegeEmail(email);
+  const [done, setDone] = useState(null);   // the add result, once sealed
+  const box = useRef(null);
 
-  // Once a full name is typed, we quietly check whether that one person is on the app. If so they'll be notified there,
-  // so the email invite isn't offered. Names already checked are remembered, so retyping doesn't use up the daily limit.
-  const [known, setKnown] = useState(false);
-  const seen = useRef({});
+  // Keyboard: focus moves into the sheet on every step, Escape closes it, and Tab stays inside.
   useEffect(() => {
-    const f = first.trim(), l = last.trim();
-    if (!f || !l) { setKnown(false); return; }
-    const key = `${f} ${l}`.toLowerCase();
-    if (key in seen.current) { setKnown(seen.current[key]); return; }
-    setKnown(false);
-    let live = true;
-    const t = setTimeout(() => {
-      checkMember(f, l).then((r) => { seen.current[key] = !!r.member; if (live) setKnown(!!r.member); }).catch(() => {});
-    }, 800);
-    return () => { live = false; clearTimeout(t); };
-  }, [first, last]);
-  const invite = note && !known;
+    box.current?.querySelector("input, button[data-first]")?.focus();
+  }, [step, done]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") { if (done) onAdded(done); else onClose(); return; }
+      if (e.key !== "Tab" || !box.current) return;
+      const f = [...box.current.querySelectorAll("button:not([disabled]), input, a[href]")];
+      if (!f.length) return;
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [done, onAdded, onClose]);
+  // After the stamp, back to Home.
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => onAdded(done), 2000);
+    return () => clearTimeout(t);
+  }, [done, onAdded]);
 
-  if (matched) {
-    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You&apos;re matched. You can add new picks when this match ends. Your other picks are on hold until then.</p>;
-  }
-  if (full) {
-    return <p className="rounded-xl bg-rose-50 p-4 text-sm text-stone-600">You have 5 picks, the most you can keep at once. Remove one if you want to pick someone else.</p>;
-  }
-
-  const submit = async (e) => {
+  const next1 = (e) => {
     e.preventDefault();
     if (!first.trim() || !last.trim()) return setError("Enter their first and last name.");
-    if (invite && !validEmail) return setError("Add their school email to send the anonymous note, or uncheck it.");
-    setError("");
-    setBusy(true);
+    setError(""); setStep(2);
+  };
+  const seal = async () => {
+    const mail = notify && showEmail ? email.trim().toLowerCase() : "";
+    if (mail && !isCollegeEmail(mail)) return setError("Use their school email, or leave it blank.");
+    setError(""); setBusy(true);
     try {
-      const r = await addPick({ first: first.trim(), last: last.trim(), email: invite ? email.trim().toLowerCase() : "", note: invite, hint: hint.trim() });
+      const r = await addPick({ first: first.trim(), last: last.trim(), email: mail, phrase: notify ? phrase : null });
       const map = labels(); map[r.id] = `${first.trim()} ${last.trim()}`; write(LABELS, JSON.stringify(map));
-      const msg =
-        r.note === "limit-week" ? "Saved. You can send one anonymous note a week, so that one wasn't sent."
-        : r.note === "limit-total" ? "Saved. You've used all your anonymous notes for now."
-        : r.note === "not-configured" || r.note === "send-failed" ? "Saved. The anonymous note couldn't be sent right now."
-        : "Saved.";
-      setFirst(""); setLast(""); setEmail(""); setNote(false); setHint("");
-      onAdded(msg, r.matched);
+      setDone(r);
     } catch (err) {
       const c = err?.code;
-      setError(
-        c === "not-yourself" ? "That's your own email."
-        : c === "bad-name" ? "Enter their real first and last name."
-        : c === "bad-email" ? "Use their school email, or leave it blank."
-        : c === "other-school" ? "You can only add people at your own school."
-        : c === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less."
-        : c === "matched" ? "You're matched right now. You can add picks when the match ends."
-        : c === "full" ? "You already have 5 picks. Remove one first."
-        : c === "limit-week" ? "You've added 7 people this week. Try again in a few days."
-        : c === "too-many" ? "That's a lot of changes today. Try again tomorrow."
-        : "Something went wrong. Please try again."
-      );
+      setError(ADD_ERRORS[c] || "Something went wrong. Please try again.");
+      if (c === "bad-name") setStep(1);
     }
     setBusy(false);
   };
 
+  const back = () => { setError(""); setStep((s) => Math.max(1, s - 1)); };
+  const sheet = "sheet-up absolute inset-x-0 bottom-0 mx-auto flex max-h-[92vh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl bg-rose-100 px-5 pb-6 pt-3 shadow-[0_-16px_40px_-12px_rgba(0,0,0,0.35)] md:static md:rounded-2xl md:pt-5";
+  const link = "mx-auto mt-3 block px-2 py-1 text-xs text-stone-500 underline";
+
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
-        <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" autoComplete="off" className={field} />
-        <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" autoComplete="off" className={field} />
+    <div className="fixed inset-0 z-40 md:flex md:items-center md:justify-center md:p-4">
+      <div className="fade-in absolute inset-0 bg-black/45" onClick={done ? () => onAdded(done) : onClose} />
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Add someone" className={sheet}>
+        {done ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center text-center" onClick={() => onAdded(done)}>
+            <Seal className="seal-stamp h-28 w-28 text-pink-500 drop-shadow-lg" keyColor="#f3f1ec" />
+            <h2 className="fade-late mt-6 text-3xl">Sealed.</h2>
+            <p className="fade-late mt-1 text-stone-500">It opens only if it&apos;s mutual.</p>
+            <button data-first className="sr-only" onClick={() => onAdded(done)}>Done</button>
+          </div>
+        ) : (<>
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-rose-300 md:hidden" />
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-1.5" role="img" aria-label={`Step ${step} of 2`}>
+              {[1, 2].map((i) => <i key={i} className={`h-[3px] w-6 rounded-full ${i <= step ? "bg-pink-500" : "bg-rose-300"}`} />)}
+              <span className="ml-2 text-xs font-semibold text-stone-500">{step} of 2</span>
+            </div>
+            {step > 1 ? <button onClick={back} className="text-xs font-semibold text-stone-500">Back</button> : <button onClick={onClose} className="text-xs font-semibold text-stone-500">Cancel</button>}
+          </div>
+
+          {step === 1 && (
+            <form onSubmit={next1}>
+              <h2 className="text-3xl leading-tight">Who&apos;s on your mind?</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" aria-label="First name" autoComplete="off" className={field} />
+                <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" aria-label="Last name" autoComplete="off" className={field} />
+              </div>
+              <p className="mt-2 text-xs text-stone-500">Use the full name they signed up with, since a nickname might not match.</p>
+              {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+              <button className={`${btn} mt-5 w-full`}>Continue</button>
+            </form>
+          )}
+
+          {step === 2 && (
+            <form onSubmit={(e) => { e.preventDefault(); seal(); }}>
+              <h2 className="text-3xl leading-tight">How should they hear about it?</h2>
+              <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="What they will see">
+                {PHRASES.map((p) => (
+                  <button key={p} type="button" data-first={p === PHRASES[0] || undefined} onClick={() => { setPhrase(p); setNotify(true); }} aria-pressed={notify && p === phrase}
+                    className={`rounded-xl border px-3 py-1.5 text-sm ${notify && p === phrase ? "border-rose-950 bg-rose-950 text-rose-100" : "border-rose-200 bg-white text-rose-950 hover:border-rose-950"}`}>{p}</button>
+                ))}
+              </div>
+              <p className="mt-4 bg-rose-50 p-3 text-sm text-rose-950" aria-live="polite">
+                {notify ? <>They&apos;ll see: <b>{phraseSentence(phrase)}</b></> : "No note will be sent. Your pick is still sealed."}
+              </p>
+              {notify && (showEmail ? (
+                <div className="mt-4">
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their school email" aria-label="Their school email" autoComplete="off" className={field} />
+                  <p className="mt-2 text-xs text-stone-500">If they&apos;re not on {BRAND} yet, we&apos;ll email them. Never with your name.</p>
+                  {tip ? (
+                    <ol className="mt-3 list-decimal space-y-1 bg-rose-50 p-3 pl-7 text-xs text-stone-600">
+                      <li>Open your school email and tap <b>Compose</b>.</li>
+                      <li>Start typing their name in the <b>To</b> field.</li>
+                      <li>Their school address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
+                    </ol>
+                  ) : <button type="button" onClick={() => setTip(true)} className="mt-2 text-xs font-semibold text-stone-500 underline">Don&apos;t know it?</button>}
+                </div>
+              ) : (
+                <button type="button" onClick={() => setShowEmail(true)} className="mt-4 block text-left text-sm text-rose-950 underline">Add their school email so it reaches them if they&apos;re not on {BRAND} yet</button>
+              ))}
+              {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+              <button disabled={busy} className={`${btn} mt-5 w-full`}>{busy ? "Sealing…" : "Seal it"}</button>
+              <button type="button" onClick={() => setNotify((n) => !n)} className={link}>{notify ? "Don’t notify them" : "Notify them after all"}</button>
+            </form>
+          )}
+        </>)}
       </div>
-      <p className="-mt-1 text-xs text-stone-500">Just a name is enough. Use the full name they signed up with, since a nickname might not match.</p>
-      <div>
-        <textarea
-          value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
-          placeholder="Add a hint (optional), like “we have the same 9am class”" className={`${field} resize-none text-sm`}
-        />
-        <p className="mt-1 text-xs text-stone-500">{hint.length}/140. If they&apos;re on {BRAND}, they&apos;ll see it in the app. A hint, not a giveaway. No links or contact info. They never learn who you are.</p>
-      </div>
-      {known ? (
-        <p className="rounded-xl bg-rose-50 p-3 text-xs text-stone-600">They&apos;ll get a notification that someone is interested, and they can ask you for more hints. They never learn who you are.</p>
-      ) : (<>
-      <label className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950">
-        <input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} className="mt-1 accent-rose-600" />
-        <span>
-          <b>Also email them an anonymous invite</b>
-          <span className="mt-0.5 block text-xs text-stone-500">So they hear about it even if they haven&apos;t joined yet. They get “Someone on {BRAND} connected with you,” with your hint if you wrote one. You can send one to a person once.</span>
-        </span>
-      </label>
-      {note && (
-        <div className="space-y-3">
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Their school email" autoComplete="off" className={field} />
-          <details className="text-xs text-stone-500">
-            <summary className="cursor-pointer font-semibold underline">Can&apos;t find their email?</summary>
-            <ol className="mt-2 list-decimal space-y-1 rounded-xl bg-rose-50 p-3 pl-7 text-stone-600">
-              <li>Open your school email and tap <b>Compose</b>.</li>
-              <li>Start typing their name in the <b>To</b> field.</li>
-              <li>Their school address shows up. Copy it and paste it here. You don&apos;t have to send anything.</li>
-            </ol>
-          </details>
-        </div>
-      )}
-      </>)}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className={`${btn} w-full`}>{busy ? "Adding…" : "Add"}</button>
-    </form>
+    </div>
   );
 }
 
@@ -298,7 +357,7 @@ function RequestHintModal({ person, onClose, onSend }) {
   };
   return (
     <Modal label="Ask for a hint" onClose={onClose}>
-      <h2 className="text-lg font-bold text-rose-950">Ask Person {person} for a hint</h2>
+      <h2 className="text-2xl text-rose-950">Ask Person {person} for a hint</h2>
       <p className="mt-2 text-sm text-stone-600">Only they&apos;ll be asked. They can answer, and they&apos;ll never see your name. You can add one question of your own, like “are you in my Tuesday lecture?”</p>
       <textarea
         value={question} onChange={(e) => setQuestion(e.target.value.slice(0, 140))} rows={2} maxLength={140}
@@ -330,7 +389,7 @@ function HintComposer({ ask, onClose, onSent }) {
   const pill = (on) => `rounded-full border px-3 py-1 text-xs font-semibold ${on ? "border-rose-600 bg-rose-600 text-white" : "border-rose-300 text-rose-700 hover:bg-rose-50"}`;
   return (
     <Modal label="Send a hint" onClose={onClose}>
-      <h2 className="text-lg font-bold text-rose-950">Send a hint</h2>
+      <h2 className="text-2xl text-rose-950">Send a hint</h2>
       <p className="mt-2 text-sm text-stone-600">Someone you picked wants a clue. They won&apos;t see your name, and you can answer as little or as much as you like.</p>
       {ask.question && (
         <div className="mt-4 rounded-xl bg-rose-50 p-3">
@@ -375,7 +434,7 @@ function PersonRow({ r, onAsk, onHide, onBlock, onReport }) {
   return (
     <li className="py-3 text-left">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-semibold text-rose-950">Person {r.n}</span>
+        <span className="font-semibold text-rose-950">Person {r.n}<span className="block text-sm font-normal text-stone-600">{phraseSentence(r.phrase || DEFAULT_PHRASE)}</span></span>
         <span className="flex gap-3 text-xs font-semibold text-stone-500">
           <button onClick={() => onHide(r.id)} className={link}>Hide</button>
           <button onClick={() => onBlock(r.id)} className={link}>Block</button>
@@ -410,12 +469,12 @@ function PeoplePanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onB
   const shown = all ? rows : rows.slice(0, SHOWN);
   const link = "underline hover:text-rose-700";
   return (
-    <section className="rounded-2xl border border-rose-200 bg-white p-5 text-center">
+    <section className="rounded-2xl border border-rose-200 bg-white p-5">
       {asks.length > 0 && (
         <div className={rows.length ? "mb-4 border-b border-rose-100 pb-4" : ""}>
-          <h2 className="text-lg font-bold text-rose-950">{asks.length === 1 ? "Someone you picked wants a hint" : `${asks.length} people you picked want a hint`}</h2>
+          <h2 className="text-2xl text-rose-950">{asks.length === 1 ? "Someone you picked wants a hint" : `${asks.length} people you picked want a hint`}</h2>
           <p className="mt-1 text-sm text-stone-600">Send a clue about yourself. They&apos;ll never see your name.</p>
-          <button onClick={() => onSend(asks[0])} className={`${btn} mt-3`}>Send a hint</button>
+          <button onClick={() => onSend(asks[0])} className={`${btn} mt-3 w-full`}>Send a hint</button>
           <div className="mt-2 flex justify-center gap-4 text-xs font-semibold text-stone-500">
             <button onClick={() => onDecline(asks[0].id)} className={link}>Not now</button>
             <button onClick={() => onBlockAsker(asks[0].id)} className={link}>Block</button>
@@ -424,7 +483,7 @@ function PeoplePanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onB
       )}
       {rows.length > 0 && (
         <div>
-          <h2 className="text-lg font-bold text-rose-950">{rows.length === 1 ? "Someone thought you were interesting" : `${rows.length} people thought you were interesting`}</h2>
+          <p className="label">For you</p>
           <p className="mt-1 text-sm text-stone-600">We can&apos;t tell you who. Ask for a hint, or pick them if you think you know. If they picked you too, you&apos;ll match.</p>
           <ul className="mt-2 divide-y divide-rose-100">
             {shown.map((r) => <PersonRow key={r.id} r={r} onAsk={onAsk} onHide={onHide} onBlock={onBlock} onReport={onReport} />)}
@@ -435,6 +494,7 @@ function PeoplePanel({ data, onAsk, onSend, onDecline, onBlockAsker, onHide, onB
     </section>
   );
 }
+
 
 export default function Pick() {
   const router = useRouter();
@@ -450,6 +510,8 @@ export default function Pick() {
   const [hints, setHints] = useState({ asks: [], rows: [] });
   const [composing, setComposing] = useState(null);  // the hint request being answered
   const [askingHint, setAskingHint] = useState(null); // the person (row) being asked
+  const [adding, setAdding] = useState(false);       // the "Add someone" sheet
+  const [openId, setOpenId] = useState(null);        // the pick whose detail screen is open
 
   useEffect(() => {
     if (!ready) return;
@@ -485,11 +547,18 @@ export default function Pick() {
     return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, [user, refreshMatch]);
 
+  const closeSheet = useCallback(() => setAdding(false), []);
+  const added = useCallback(async (r) => {
+    setAdding(false);
+    try { setPicks((await listPicks()).picks); } catch {}
+    if (r?.matched) refreshMatch();
+  }, [refreshMatch]);
+
   if (!ready || !user?.hasProfile || picks === undefined) return null;
 
   const remove = async (id) => {
     setBusy(true);
-    try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); } catch { show("Something went wrong. Please try again."); }
+    try { await removePick(id); setPicks((p) => p.filter((x) => x.id !== id)); setOpenId(null); } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
   };
   const nameIt = (id, name) => {
@@ -505,14 +574,9 @@ export default function Pick() {
     try {
       const r = await resumePick(id);
       setPicks((await listPicks()).picks);
-      if (r.matched) refreshMatch(); else show("Added back.");
+      if (r.matched) { setOpenId(null); refreshMatch(); } else show("Added back.");
     } catch { show("Something went wrong. Please try again."); }
     setBusy(false);
-  };
-  const added = async (msg, matched) => {
-    show(msg);
-    try { setPicks((await listPicks()).picks); } catch {}
-    if (matched) refreshMatch();
   };
 
   const loadHints = () => getHints().then(setHints).catch(() => {});
@@ -540,76 +604,109 @@ export default function Pick() {
   const full = max !== null && picks.length >= max;
   const matched = !!match;
   const held = picks.filter((p) => p.paused).length;
+  const open = openId ? picks.find((p) => p.id === openId) : null;
+  const count = max === null ? `${picks.length} added` : `${picks.length} of ${max}`;
 
   return (
     <Shell size="app">
       <Toast text={toast} />
       {askingHint && <RequestHintModal person={askingHint.n} onClose={() => setAskingHint(null)} onSend={askHint} />}
       {composing && <HintComposer ask={composing} onClose={() => setComposing(null)} onSent={hintSent} />}
+      {adding && <AddSheet onClose={closeSheet} onAdded={added} />}
       {askOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={() => setAskOpen(false)}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Notifications">
-            <h2 className="text-lg font-bold text-rose-950">Want to know when someone picks you?</h2>
+            <h2 className="text-2xl text-rose-950">Want to know when someone picks you?</h2>
             {push.state === "ios-install" ? (
-              <p className="mt-2 text-sm text-stone-600">On iPhone, notifications work once {BRAND} is on your Home Screen. In Safari, tap the Share button, then <b>Add to Home Screen</b>, then open {BRAND} from the new icon and tap the bell.</p>
+              <>
+                <p className="mt-2 text-sm text-stone-600">On iPhone, notifications need {BRAND} on your Home Screen first. It takes about 30 seconds:</p>
+                <ol className="mt-3 space-y-2 text-sm text-stone-700">
+                  {[
+                    <>Tap the <b>Share</b> button (the square with an arrow) at the bottom of Safari. If you don&apos;t see it, tap the <b>···</b> menu first.</>,
+                    <>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</>,
+                    <>Close Safari and open <b>{BRAND}</b> from the new icon on your Home Screen. Sign in if it asks.</>,
+                    <>Tap the <b>bell</b> at the top, then <b>Allow</b>.</>,
+                  ].map((s, i) => (
+                    <li key={i} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center bg-rose-950 text-xs font-bold text-rose-100">{i + 1}</span><span>{s}</span></li>
+                  ))}
+                </ol>
+                <p className="mt-3 text-xs text-stone-500">Needs iOS 16.4 or newer. Using Chrome on iPhone? Open this page in Safari for these steps.</p>
+              </>
             ) : (
-              <p className="mt-2 text-sm text-stone-600">Turn on notifications and we&apos;ll tell you the moment someone thinks you&apos;re interesting, or you match. It never says who, just that there&apos;s news.</p>
+              <p className="mt-2 text-sm text-stone-600">Turn on notifications and we&apos;ll tell you the moment someone sends you a note, or you match. It never says who, just that there&apos;s news.</p>
             )}
             <div className="mt-4 flex gap-2">
               {push.state === "off" && <button onClick={async () => { await push.turnOn(); setAskOpen(false); }} disabled={push.busy} className={`${btn} flex-1`}>Turn on notifications</button>}
-              <button onClick={() => setAskOpen(false)} className={push.state === "off" ? "rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-700" : `${btn} flex-1`}>{push.state === "ios-install" ? "Got it" : "Not now"}</button>
+              <button onClick={() => setAskOpen(false)} className={push.state === "off" ? "rounded-xl px-4 text-sm font-semibold text-stone-500 hover:text-rose-950" : `${btn} flex-1`}>{push.state === "ios-install" ? "Got it" : "Not now"}</button>
             </div>
           </div>
         </div>
       )}
       <Header>
-        <IconButton label={push.state === "on" ? "Notifications on" : "Turn on notifications"} onClick={push.toggle} dot={push.state === "on"}>
+        <IconButton label={push.state === "on" ? "Notifications on" : "Turn on notifications"} onClick={push.state === "ios-install" ? () => setAskOpen(true) : push.toggle} dot={push.state === "on"}>
           <BellIcon off={push.state !== "on"} />
         </IconButton>
         <IconButton label="Invite friends" onClick={invite}><ShareIcon /></IconButton>
         <IconButton label="Settings" onClick={() => router.push("/settings")}><GearIcon /></IconButton>
       </Header>
 
-      <div className="space-y-4">
-        <EventBanner />
-        {match && (
-          <section className="rounded-2xl bg-rose-950 p-6 text-center text-white">
-            <h2 className="text-2xl font-extrabold">You have a match</h2>
-            <p className="mt-1 text-white/70">You both picked each other. It&apos;s open for a limited time.</p>
-            <button onClick={() => router.push("/match")} className="mt-4 rounded-xl bg-white px-6 py-2.5 font-bold text-rose-800 hover:bg-rose-50">See who it is</button>
-          </section>
-        )}
-
-        <PeoplePanel
-          data={hints} onAsk={setAskingHint} onSend={setComposing} onDecline={declineAsk} onBlockAsker={blockAskerOne}
-          onHide={hideOne} onBlock={blockOne} onReport={reportOne}
-        />
-
-        <section className={`${card} ${picks.length > 0 ? "md:grid md:grid-cols-2 md:gap-0 md:p-0" : ""}`}>
-          {picks.length > 0 && (
-            <div className="md:p-7">
-              <h2 className="text-xl font-bold">Your picks</h2>
-              <ul className="mt-3 divide-y divide-rose-100">
-                {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} onRemove={remove} onResume={resume} onName={nameIt} onHint={hintIt} matched={matched} busy={busy} />)}
-              </ul>
-              {held > 0 && !matched && <p className="mt-3 rounded-xl bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Tap <b>Add back</b> on anyone you&apos;d still like to pick.</p>}
-            </div>
+      {open ? (
+        <div className="mx-auto max-w-md">
+          <PickDetail pick={open} label={open.label || map[open.id]} matched={matched} busy={busy} onBack={() => setOpenId(null)} onRemove={remove} onResume={resume} onName={nameIt} onHint={hintIt} />
+        </div>
+      ) : (
+        <div className="mx-auto max-w-md space-y-5">
+          <EventBanner />
+          {match && (
+            <button onClick={() => router.push("/match")} className="flex w-full items-center gap-3 rounded-xl bg-rose-950 p-4 text-left text-rose-100">
+              <Seal className="h-7 w-7 shrink-0 text-[#e5546b]" keyColor="#16141c" />
+              <span>
+                <span className="block font-serif text-xl leading-tight">It opened. You both picked each other.</span>
+                <span className="block text-xs opacity-75">It&apos;s open for a limited time. Tap to see who.</span>
+              </span>
+            </button>
           )}
-          <div className={picks.length > 0 ? "mt-6 border-t border-rose-100 pt-6 md:mt-0 md:border-l md:border-t-0 md:p-7" : ""}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h1 className="text-xl font-bold">Who&apos;s on your mind?</h1>
-              <span className="text-xs font-semibold text-stone-500">{max === null ? `${picks.length} added` : `${picks.length} of ${max} added`}</span>
-            </div>
-            <div className="mt-3"><AddForm full={full} matched={matched} onAdded={added} /></div>
-          </div>
-        </section>
 
-        <p className="text-center text-sm text-stone-500">
-          {BRAND} is better with more people.{" "}
-          <button onClick={invite} className="font-semibold text-rose-700 underline">Invite your friends</button>
-          {inv?.uses > 0 && <span className="text-stone-400"> · {inv.uses} joined with your link</span>}
-        </p>
-      </div>
+          {(push.state === "off" || push.state === "ios-install") && (
+            <button onClick={push.state === "ios-install" ? () => setAskOpen(true) : push.turnOn} disabled={push.busy} className="flex w-full items-center gap-3 border border-rose-200 bg-rose-50 p-3 text-left">
+              <BellIcon off />
+              <span className="min-w-0 flex-1 text-sm text-rose-950"><b>Turn on notifications</b><span className="block text-xs text-stone-600">So you know the moment someone picks you or you match.</span></span>
+              <span className="text-xs font-semibold text-rose-700">{push.state === "ios-install" ? "How" : "Turn on"}</span>
+            </button>
+          )}
+
+          <PeoplePanel
+            data={hints} onAsk={setAskingHint} onSend={setComposing} onDecline={declineAsk} onBlockAsker={blockAskerOne}
+            onHide={hideOne} onBlock={blockOne} onReport={reportOne}
+          />
+
+          <section>
+            <p className="label">Your picks</p>
+            {picks.length > 0 ? (
+              <ul className={`${card} mt-2 divide-y divide-rose-200 !py-1`}>
+                {picks.map((p) => <PickRow key={p.id} pick={p} label={p.label || map[p.id]} matched={matched} onOpen={setOpenId} />)}
+              </ul>
+            ) : (
+              <p className={`${card} mt-2 text-sm text-stone-600`}>Nobody yet. Add the first person who comes to mind. Nobody ever sees who you picked.</p>
+            )}
+            {held > 0 && !matched && <p className="mt-3 bg-rose-50 p-3 text-xs text-stone-600">Your last match is over. Open a pick and tap <b>Add back</b> if you&apos;d still like to pick them.</p>}
+          </section>
+
+          {matched ? (
+            <p className="bg-rose-50 p-4 text-sm text-stone-600">You&apos;re matched. You can add new picks when this match ends. Your other picks are on hold until then.</p>
+          ) : full ? (
+            <p className="bg-rose-50 p-4 text-sm text-stone-600">You have {max} picks, the most you can keep at once. Open one and remove it if you want to pick someone else.</p>
+          ) : (
+            <button onClick={() => setAdding(true)} className={`${btn} w-full`}>+ Add someone <span className="ml-2 font-normal opacity-80">{count}</span></button>
+          )}
+
+          <p className="text-center text-sm text-stone-500">
+            {BRAND} is better with more people.{" "}
+            <button onClick={invite} className="font-semibold text-rose-700 underline">Invite your friends</button>
+            {inv?.uses > 0 && <span className="text-stone-400"> · {inv.uses} joined with your link</span>}
+          </p>
+        </div>
+      )}
       <Blocked show={show} />
     </Shell>
   );

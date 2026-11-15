@@ -60,7 +60,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8097, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
+  process.env.MAIL_FROM = "Sealed <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8097/send";
   setNow(T0);
   org = await member("n0", "Olive Organizer");
@@ -158,9 +158,9 @@ test("outside emails are kept locked for one follow-up, never tied to the sender
   const s = await member("n30", "Sam Sender");
   const out1 = "outsider1@lehigh.edu", out2 = "outsider2@lehigh.edu", out3 = "outsider3@lehigh.edu";
   const s2 = await member("n31", "Sue Sender"), s3 = await member("n32", "Sid Sender");
-  assert.equal((await pick(s, "Olly", "Outside", { email: out1, note: true })).body.note, "ok");
-  assert.equal((await pick(s2, "Opal", "Outside", { email: out2, note: true })).body.note, "ok");
-  assert.equal((await pick(s3, "Otto", "Outside", { email: out3, note: true })).body.note, "ok");
+  assert.equal((await pick(s, "Olly", "Outside", { email: out1, phrase: "interesting" })).body.ok, true);
+  assert.equal((await pick(s2, "Opal", "Outside", { email: out2, phrase: "interesting" })).body.ok, true);
+  assert.equal((await pick(s3, "Otto", "Outside", { email: out3, phrase: "interesting" })).body.ok, true);
   const docs = (await db.collection("outsideEmails").get()).docs.map((d) => d.data());
   assert.equal(docs.length, 3);
   const dump = JSON.stringify(docs);

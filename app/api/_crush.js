@@ -8,6 +8,7 @@ import { BRAND } from "../brand.js";
 import { isFullName, nameKey } from "../nameKey.js";
 import { isCollegeEmail, sameSchool, schoolOf, scopedKey } from "../schools.js";
 import { HINT_QUESTIONS } from "../hintQuestions.js";
+import { cleanPhrase, phraseSentence, shownPhrase } from "../phrases.js";
 import { MATCH_WINDOW_MS } from "../schedule.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,19 +30,6 @@ export async function memberByName(db, school, key) {
   return snap.size === 1 ? snap.docs[0].id : null;
 }
 
-// Lets the pick form quietly adapt when someone types one specific full name: if that person is on the app, the
-// anonymous email invite is left out, since they'll be told in the app. There is no list, search or autocomplete of
-// members, only this one exact-name check, and it is limited per person per day so it can't be used to sweep the campus.
-// When it can't say (limit used up, no single match, blocked either way, or yourself) it answers "not a member", which
-// just keeps the invite option showing.
-export const NAME_CHECKS_PER_DAY = 25;
-export async function nameIsMember(db, uid, name) {
-  if (!(await allow(db, `namecheck_${uid}`, { max: NAME_CHECKS_PER_DAY, windowMs: DAY }))) return false;
-  const found = await memberByName(db, await schoolOfUid(db, uid), nameKey(name));
-  if (!found || found === uid) return false;
-  return !(await isBlockedEither(db, uid, found));
-}
-
 export async function isBlockedEither(db, a, b) {
   const [x, y] = await Promise.all([db.collection("blocks").doc(`${a}_${b}`).get(), db.collection("blocks").doc(`${b}_${a}`).get()]);
   return x.exists || y.exists;
@@ -50,7 +38,7 @@ export async function isBlockedEither(db, a, b) {
 // ---------------- Picks ----------------
 // A student can keep up to 5 people picked, and add at most 7 new picks per rolling week, so nobody can scan the
 // whole campus to see who picked them. While someone is matched their other picks are put on hold (nothing can match
-// them, nobody is told), and they can add each one back, with one tap, once the match is over. Adding a pick never says whether the person is a member; the only place that can is the limited name check above.
+// them, nobody is told), and they can add each one back, with one tap, once the match is over. Adding a pick never says whether the person is a member, and nothing in the app lets anyone find out.
 export const MAX_PICKS = 5;
 export const PICKS_PER_WEEK = 7;
 // A few people (set in UNLIMITED_PICKS_EMAILS, comma separated) can keep as many picks as they like.
@@ -85,7 +73,7 @@ async function migrateLegacy(db, uid) {
 export async function listPicks(db, uid) {
   await migrateLegacy(db, uid);
   const picks = (await allPicks(db, uid)).sort((x, y) => x.createdAt - y.createdAt)
-    .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null, hint: p.hint || "" }));
+    .map((p) => ({ id: p.id, createdAt: p.createdAt, paused: !p.active, label: p.label ? openLabel(uid, p.label) : null, hint: p.hint || "", phrase: p.phrase || null }));
   return { picks, max: await maxPicksFor(db, uid) };
 }
 
@@ -100,7 +88,8 @@ export async function setPickHint(db, uid, id, hint) {
 }
 
 // hint: an optional line (already checked with cleanHint) kept with the pick, so a member who was picked can read it in the app.
-export async function addPick(db, uid, { name, email, hint = "" }) {
+// phrase: one of the set phrases (the note that will be sent), or null to save the pick without telling anyone.
+export async function addPick(db, uid, { name, email, hint = "", phrase = null }) {
   await migrateLegacy(db, uid);
   const now = nowMs();
   const key = nameKey(name);
@@ -110,6 +99,7 @@ export async function addPick(db, uid, { name, email, hint = "" }) {
   // name that belongs to exactly one member still finds them.
   const found = (email ? await memberByEmail(db, email) : null) || (await memberByName(db, school, key));
   const toUid = found && found !== uid ? found : null;
+  phrase = cleanPhrase(phrase);
   const toEmailHash = email ? emailHmac(email) : null;
   const toNameHash = nameHmac(scopedKey(school, key));   // per school, so a name never reaches another school
   const id = `${uid}_${(toEmailHash || toNameHash).slice(0, 32)}`;
@@ -122,30 +112,31 @@ export async function addPick(db, uid, { name, email, hint = "" }) {
     if (!dup.label) fill.label = sealLabel(uid, name);
     if (hint && !dup.hint) fill.hint = hint;
     if (Object.keys(fill).length) await db.collection("picks").doc(dup.id).update(fill);
-    return { id: dup.id, matched: !!(await currentMatch(db, uid, now)) };
+    return { id: dup.id, matched: !!(await currentMatch(db, uid, now)), member: false, duplicate: true };
   }
   const cap = await maxPicksFor(db, uid);
   if (cap !== null && mine.length >= cap) return { error: "full" };
   if (cap !== null && !(await allow(db, `pick_week_${uid}`, { max: PICKS_PER_WEEK, windowMs: 7 * DAY }))) return { error: "limit-week" };
 
-  await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now, label: sealLabel(uid, name), hint });
+  await db.collection("picks").doc(id).set({ from: uid, toUid, toEmailHash, toNameHash, active: true, createdAt: now, label: sealLabel(uid, name), hint, phrase });
   await bump(db, "picks");
   const matched = !!(await tryMatch(db, uid, now));
-  if (!matched && toUid) await notifyPicked(db, uid, toUid);
-  return { id, matched };
+  if (!matched && toUid && phrase) await notifyPicked(db, uid, toUid, phrase);
+  return { id, matched, member: !!toUid };
 }
 
 // Tells a member that someone picked them, without saying who. Every person who picks them sends one alert, but the same
 // person only ever sends one (removing and re-adding doesn't repeat it), a member gets at most 10 a day, and nothing is
 // sent when either side has blocked the other. The alert waits inside the app (and is pushed if they turned
 // notifications on). It never changes what the picker sees.
-async function notifyPicked(db, from, toUid) {
+async function notifyPicked(db, from, toUid, phrase) {
   try {
     if (await isBlockedEither(db, from, toUid)) return;
     if (!(await allow(db, `picked_pair_${from}_${toUid}`, { max: 1, windowMs: 365 * DAY }))) return;
     if (!(await allow(db, `picked_alert_${toUid}`, { max: 10, windowMs: DAY }))) return;
     await db.collection("alerts").add({ to: toUid, at: nowMs() });
-    if (pushConfigured()) await pushToUser(db, toUid, { title: "Someone thought you were interesting", body: `Open ${BRAND} to pick who you're curious about.`, url: "/pick" });
+    const hideLooks = !!(await db.collection("users").doc(toUid).get()).data()?.hideLooks;
+    if (pushConfigured()) await pushToUser(db, toUid, { title: BRAND, body: `${phraseSentence(shownPhrase(phrase, hideLooks))} Open ${BRAND} to see more.`, url: "/pick" });
   } catch {}
 }
 
@@ -208,7 +199,9 @@ export async function hintInbox(db, uid) {
 
   const now = nowMs();
   const live = new Map();   // picker -> their pick
-  for (const d of pickedMe.docs) { const p = d.data(); if (p.from && p.from !== uid) live.set(p.from, p); }
+  // A pick saved with "Don't notify them" (phrase null) never shows up here. Older picks have no phrase field and show as "interesting".
+  for (const d of pickedMe.docs) { const p = d.data(); if (p.from && p.from !== uid && p.phrase !== null) live.set(p.from, p); }
+  const hideLooks = !!(await db.collection("users").doc(uid).get()).data()?.hideLooks;
   const have = new Map(got.docs.map((d) => [d.id, d]));
   // A row is made the first time you open the app after someone picks you, dated when they picked, so it also covers
   // picks made before you joined and keeps every number where it was.
@@ -225,7 +218,7 @@ export async function hintInbox(db, uid) {
     const pick = live.get(x.picker);
     if (x.hidden || (!pick && x.status !== "sent")) return;   // gone (they removed their pick) unless there is an answer to read
     rows.push({
-      id: d.id, n: i + 1, firstHint: pick?.hint || "",
+      id: d.id, n: i + 1, firstHint: pick?.hint || "", phrase: shownPhrase(pick?.phrase, hideLooks),
       state: x.status === "sent" ? "sent" : x.status === "idle" ? "idle" : "waiting",
       question: x.question || "", answers: x.answers || [], text: x.text || "", answer: x.answer || null,
     });
@@ -496,7 +489,7 @@ export async function unblock(db, uid, id) {
 }
 
 // ---------------- The anonymous note ----------------
-// Emails the crush ONE short note, ever. It never says who it is from. Returns a status the sender can see,
+// Emails the person ONE short note, ever (only used for people who are not members). It never says who it is from. Returns a status the sender can see,
 // which never depends on whether the recipient is a member or was already emailed.
 // A hint is short plain text. No links or contact details, so a note can't be used to pull someone off the app or spam them.
 export function cleanHint(raw) {
@@ -509,7 +502,7 @@ export function cleanHint(raw) {
 
 export const NOTES_PER_WEEK_PER_PERSON = 3;
 
-export async function sendAnonymousNote(db, uid, email, hint = "") {
+export async function sendAnonymousNote(db, uid, email, phrase = "interesting") {
   email = String(email || "").trim().toLowerCase();
   if (!isCollegeEmail(email)) return "not-college";
   if (!sameSchool(email, (await db.collection("users").doc(uid).get()).data()?.email)) return "other-school";   // notes only go to people at your own school
@@ -536,7 +529,7 @@ export async function sendAnonymousNote(db, uid, email, hint = "") {
   if (!first) return "ok";
   try {
     const unsub = unsubUrl(email);
-    await sendMail({ to: email, ...noteEmail(unsub, hint), headers: unsubHeaders(unsub) });
+    await sendMail({ to: email, ...noteEmail(unsub, cleanPhrase(phrase) || "interesting"), headers: unsubHeaders(unsub) });
     await bump(db, "notes");
     try { await keepOutside(db, email); } catch {}   // kept locked for 30 days so one follow-up is possible
   } catch {
@@ -586,3 +579,11 @@ export async function purge(query, limit = 400) {
 }
 
 
+
+// ---------------- Your settings ----------------
+export async function getPrefs(db, uid) {
+  return { hideLooks: !!(await db.collection("users").doc(uid).get()).data()?.hideLooks };
+}
+export async function setPrefs(db, uid, { hideLooks }) {
+  await db.collection("users").doc(uid).update({ hideLooks: !!hideLooks });
+}
