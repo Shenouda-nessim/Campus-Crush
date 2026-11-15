@@ -142,7 +142,13 @@ function PickDetail({ pick, label, matched, busy, onBack, onRemove, onResume, on
   const [hint, setHint] = useState(pick.hint || "");
   useEffect(() => { setHint(pick.hint || ""); }, [pick.hint]);
   const saveName = (e) => { e.preventDefault(); if (name.trim()) onName(pick.id, name.trim()); setNaming(false); };
-  const saveHint = (e) => { e.preventDefault(); onHint(pick.id, hint.trim()); };
+  const [hs, setHs] = useState("idle");   // idle | saving | saved | error
+  const saveHint = async (e) => {
+    e.preventDefault();
+    document.activeElement?.blur?.();   // puts the phone keyboard away so the result is visible
+    setHs("saving");
+    setHs((await onHint(pick.id, hint.trim())) ? "saved" : "error");
+  };
   return (
     <div className="space-y-5">
       <button onClick={onBack} className="text-sm font-semibold text-stone-500 hover:text-rose-950">‹ Your picks</button>
@@ -168,11 +174,16 @@ function PickDetail({ pick, label, matched, busy, onBack, onRemove, onResume, on
         <form onSubmit={saveHint} className="mt-6">
           <label htmlFor="pick-hint" className="label">Hint</label>
           <textarea
-            id="pick-hint" value={hint} onChange={(e) => setHint(e.target.value.slice(0, 140))} rows={2} maxLength={140}
+            id="pick-hint" value={hint} onChange={(e) => { setHint(e.target.value.slice(0, 140)); setHs("idle"); }} rows={2} maxLength={140}
             placeholder="Add a hint, like “we have the same 9am class”" className={`${field} mt-1 resize-none text-sm`}
           />
           <p className="mt-1 text-xs text-stone-500">{hint.length}/140. If they&apos;re on {BRAND}, they&apos;ll see it. No links or contact info. They never learn who you are.</p>
-          <button disabled={busy || hint.trim() === (pick.hint || "")} className={`${btn} mt-3 w-full`}>{pick.hint ? "Save hint" : "Add a hint"}</button>
+          <button disabled={busy || hs === "saving" || hs === "saved" || hint.trim() === (pick.hint || "")} className={`${btn} mt-3 w-full`}>
+            {hs === "saving" ? "Saving…" : hs === "saved" ? (hint.trim() ? "✓ Saved" : "✓ Hint removed") : pick.hint ? "Save hint" : "Add a hint"}
+          </button>
+          <p role="status" aria-live="polite" className={`mt-2 min-h-5 text-center text-sm font-semibold ${hs === "error" ? "text-pink-500" : "text-rose-950"}`}>
+            {hs === "saved" ? (hint.trim() ? "Hint saved. They won't know it's you." : "Your hint was removed.") : hs === "error" ? "That didn't save. Check it has no links or contact info, then try again." : ""}
+          </p>
         </form>
       </section>
       <div className="flex items-center justify-center gap-6 text-sm font-semibold">
@@ -581,8 +592,8 @@ export default function Pick() {
     setPicks((p) => p.map((x) => (x.id === id ? { ...x, label: name } : x)));
   };
   const hintIt = async (id, hint) => {
-    try { await setPickHint(id, hint); setPicks((p) => p.map((x) => (x.id === id ? { ...x, hint } : x))); show(hint ? "Hint saved. They won't know it's you." : "Hint removed."); }
-    catch (e) { show(e.code === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less." : "Something went wrong. Please try again."); }
+    try { await setPickHint(id, hint); setPicks((p) => p.map((x) => (x.id === id ? { ...x, hint } : x))); return true; }
+    catch (e) { show(e.code === "bad-hint" ? "Hints can't include links, emails or phone numbers, and must be 140 characters or less." : "Something went wrong. Please try again."); return false; }
   };
   const resume = async (id) => {
     setBusy(true);
