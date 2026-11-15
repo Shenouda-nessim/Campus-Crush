@@ -212,9 +212,24 @@ function AddSheet({ onClose, onAdded }) {
   const box = useRef(null);
 
   // Keyboard: focus moves into the sheet on every step, Escape closes it, and Tab stays inside.
+  // On a phone, focusing a text box opens the keyboard over the sheet, so there we focus the sheet itself and let them tap a field.
   useEffect(() => {
-    box.current?.querySelector("input, button[data-first]")?.focus();
+    const fine = window.matchMedia?.("(pointer: fine)").matches;
+    if (fine) box.current?.querySelector("input, button[data-first]")?.focus();
+    else box.current?.focus({ preventScroll: true });
   }, [step, done]);
+  // When the keyboard is up, lift the sheet so it sits just above it instead of behind it.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => {
+      const lift = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      if (box.current) { box.current.style.bottom = `${lift}px`; box.current.style.maxHeight = `${Math.min(vv.height * 0.96, window.innerHeight * 0.92)}px`; }
+    };
+    fit();
+    vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit);
+    return () => { vv.removeEventListener("resize", fit); vv.removeEventListener("scroll", fit); };
+  }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") { if (done) onAdded(done); else onClose(); return; }
@@ -263,7 +278,7 @@ function AddSheet({ onClose, onAdded }) {
   return (
     <div className="fixed inset-0 z-40 md:flex md:items-center md:justify-center md:p-4">
       <div className="fade-in absolute inset-0 bg-black/45" onClick={done ? () => onAdded(done) : onClose} />
-      <div ref={box} role="dialog" aria-modal="true" aria-label="Add someone" className={sheet}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Add someone" tabIndex={-1} className={`${sheet} outline-none`}>
         {done ? (
           <div className="flex min-h-[320px] flex-col items-center justify-center text-center" onClick={() => onAdded(done)}>
             <Seal className="seal-stamp h-28 w-28 text-pink-500 drop-shadow-lg" keyColor="#f3f1ec" />
