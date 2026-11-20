@@ -66,7 +66,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8099, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Sealed <login@example.com>";
+  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8099/send";
   setNow(T0);
 });
@@ -571,7 +571,7 @@ test("being picked sends a nameless push, at most one a day, and nothing for peo
   globalThis.__pushLog = [];
   await pick(b, "Dana", "Alerted", { email: "u70@lehigh.edu" });
   assert.equal(globalThis.__pushLog.length, 1);
-  assert.equal(globalThis.__pushLog[0].payload.title, "Sealed");
+  assert.equal(globalThis.__pushLog[0].payload.title, "Campus Crush");
   assert.match(globalThis.__pushLog[0].payload.body, /^Someone at your school thinks you.re interesting./);
   assert.ok(!/Eli|Fay|Picker/.test(JSON.stringify(globalThis.__pushLog[0].payload)), "the alert must not name the picker");
   assert.equal((await call("crush", "POST", a.token, { action: "alerts" })).body.count, 1);

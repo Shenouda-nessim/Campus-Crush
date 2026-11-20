@@ -39,7 +39,7 @@ before(async () => {
   const mock = http.createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { sent.push(JSON.parse(b)); res.writeHead(200); res.end("{}"); }); });
   await new Promise((r) => mock.listen(8097, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Sealed <login@example.com>";
+  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8097/send";
 });
 

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Sealed, "Ink and wax": paper, black ink, and one red (wax) used only for the seal, the main buttons and small accents.
+/* Campus Crush, "Ink and wax": paper, black ink, and one red (wax) used only for the seal, the main buttons and small accents.
    The app's colour classes (rose, pink, stone) are remapped here, so every screen follows the palette from this one file. */
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

@@ -21,7 +21,7 @@ const square = (size, scale, bg) => `<svg xmlns="http://www.w3.org/2000/svg" wid
 const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <rect width="1200" height="630" fill="${PAPER}"/>
   <g transform="translate(150 175) scale(2.8)">${sealBody}</g>
-  <text x="520" y="285" font-family="Georgia, 'Times New Roman', serif" font-size="108" fill="${INK}">Sealed</text>
+  <text x="520" y="285" font-family="Georgia, 'Times New Roman', serif" font-size="84" fill="${INK}">Campus Crush</text>
   <text x="524" y="360" font-family="Georgia, 'Times New Roman', serif" font-size="40" fill="${INK}">It only opens if it’s mutual.</text>
   <text x="524" y="425" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#6a6672">Secretly pick someone at your school.</text>
 </svg>`;

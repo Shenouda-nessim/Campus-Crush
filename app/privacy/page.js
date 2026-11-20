@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Shell, Logo, card } from "../lib";
-import { BRAND, OLD_BRAND } from "../brand";
+import { BRAND } from "../brand";
 import { EVENT } from "../event/config";
 
 export const metadata = { title: `Privacy Policy | ${BRAND}` };
@@ -24,7 +24,7 @@ const sections = [
   ["Storage and security", `Only our server can read the database; nothing in it is open to the public apart from a public counter of how many people have joined. We use reasonable measures to protect your information, but no system is perfectly secure. If a breach affects you, we will tell you as the law requires.`],
   ["Your choices and rights", `You can delete your account at any time with the "Delete my account" button in the app. That permanently removes your profile, your picks, your hints, your matches and your sign-in. People who had picked you are not told, and their pick simply goes back to waiting. You can email us to ask what we hold about you, to correct it, or to delete something. Depending on where you live, you may have extra rights over your personal information, and we will honor them. We aim to respond within 45 days.`],
   ["Age", `${BRAND} is only for people 18 or older. When you join you confirm that you are. We do not knowingly collect information from anyone under 18, and if we learn that someone under 18 has signed up, we will delete the account. If you think that has happened, email us.`],
-  ["Not affiliated with any school", `${BRAND} (formerly ${OLD_BRAND}) is an independent project. It is not run, endorsed or supported by any college or university.`],
+  ["Not affiliated with any school", `${BRAND} is an independent project. It is not run, endorsed or supported by any college or university.`],
   ["Changes and contact", `We may update this policy and will change the date below when we do. If a change matters, we will tell members in the app. Questions or requests? Contact us at campuscrushhhh@gmail.com.`],
 ];
 

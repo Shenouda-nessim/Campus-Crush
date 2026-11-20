@@ -60,7 +60,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8097, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Sealed <login@example.com>";
+  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8097/send";
   setNow(T0);
   org = await member("n0", "Olive Organizer");

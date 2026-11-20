@@ -72,7 +72,7 @@ before(async () => {
   });
   await new Promise((r) => mock.listen(8096, r));
   process.env.RESEND_API_KEY = "test";
-  process.env.MAIL_FROM = "Sealed <login@example.com>";
+  process.env.MAIL_FROM = "Campus Crush <login@example.com>";
   process.env.RESEND_API_URL = "http://127.0.0.1:8096/send";
   setNow(T0);
 });

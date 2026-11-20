@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Shell, Logo, card } from "../lib";
-import { BRAND, OLD_BRAND } from "../brand";
+import { BRAND } from "../brand";
 import { EVENT } from "../event/config";
 
 export const metadata = { title: `Terms of Service | ${BRAND}` };
@@ -18,7 +18,7 @@ const sections = [
   ["Other people's actions", `Other users are responsible for what they say and do. We are not responsible for what any user does or says, on ${BRAND} or off it.`],
   ["No warranty", `${BRAND} is provided as is and as available, without warranties of any kind. We don't promise it will always work, be secure, or be free of errors, or that it will lead to a match or a relationship.`],
   ["Limit of responsibility", `To the extent allowed by law, ${BRAND} and its creators are not liable for indirect or consequential damages, or for any damages arising from your use of the service or from interactions with other users. If you are responsible for harm caused by breaking these Terms, you agree to cover any loss that causes us, to the extent allowed by law.`],
-  ["Not affiliated with any school", `${BRAND} (formerly ${OLD_BRAND}) is an independent project. It is not run, endorsed or supported by any college or university.`],
+  ["Not affiliated with any school", `${BRAND} is an independent project. It is not run, endorsed or supported by any college or university.`],
   ["Changes and ending your account", `We may update these Terms or the service, and may stop the service at any time. If a change matters, we will tell members in the app, and if you keep using ${BRAND} after a change, you accept the update. You can delete your account at any time using the "Delete my account" button in the app.`],
   ["Contact", `Questions about these Terms, or want to report a problem? Contact us at campuscrushhhh@gmail.com.`],
 ];

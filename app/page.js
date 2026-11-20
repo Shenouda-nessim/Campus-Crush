@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Shell, Logo, Seal, card, btn, field } from "./lib";
-import { BRAND, OLD_BRAND, TAGLINE } from "./brand";
+import { BRAND, TAGLINE } from "./brand";
 import { EVENT, eventOpen } from "./event/config";
 import {
   USE_CODES, hasProfile, isCollegeEmail, requestCode, savePending, sendLink, submitCode, useAuth,
@@ -245,7 +245,7 @@ export default function Home() {
       <footer className="mt-20 border-t border-rose-200 pt-6 pb-6 text-center text-xs text-stone-500">
         <p><Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link></p>
         <p className="mt-2">Contact: <a href="mailto:campuscrushhhh@gmail.com" className="underline">campuscrushhhh@gmail.com</a></p>
-        <p className="mt-2 text-[11px] text-stone-400">{BRAND} (formerly {OLD_BRAND}) is not affiliated with any college or university.</p>
+        <p className="mt-2 text-[11px] text-stone-400">{BRAND} is not affiliated with any college or university.</p>
       </footer>
     </Shell>
   );
